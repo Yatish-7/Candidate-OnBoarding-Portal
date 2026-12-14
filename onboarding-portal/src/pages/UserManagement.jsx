@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react'
-import { DeleteOutlined, EditOutlined, FilterOutlined, StopOutlined, UndoOutlined, UserAddOutlined } from '@ant-design/icons'
+import {
+  CheckCircleOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  FilterOutlined,
+  KeyOutlined,
+  StopOutlined,
+  TeamOutlined,
+  UndoOutlined,
+  UserAddOutlined,
+} from '@ant-design/icons'
 import { deleteUserPermanently, getUsers, updateUser } from '../api/users.js'
 import { listTeams } from '../api/teams.js'
+import MiniStat from '../components/MiniStat.jsx'
 import NameAvatar from '../components/NameAvatar.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import UserFormModal from '../components/UserFormModal.jsx'
@@ -104,6 +115,20 @@ export default function UserManagement() {
     if (t.salesManager) (teamsByManager[t.salesManager.id] ??= []).push(t.name)
   }
 
+  // Analytics strip (computed over every user, not just the filtered page).
+  const userStats = [
+    { title: 'Total users', value: users.length, icon: <TeamOutlined />, color: '#4f46e5', background: '#eef2ff' },
+    { title: 'Active', value: users.filter((u) => u.active).length, icon: <CheckCircleOutlined />, color: '#16a34a', background: '#f0fdf4' },
+    { title: 'Deactivated', value: users.filter((u) => !u.active).length, icon: <StopOutlined />, color: '#475569', background: '#f1f5f9' },
+    {
+      title: 'Awaiting password set-up',
+      value: users.filter((u) => u.active && u.mustChangePassword).length,
+      icon: <KeyOutlined />,
+      color: '#d97706',
+      background: '#fffbeb',
+    },
+  ]
+
   const columns = [
     {
       title: 'User',
@@ -197,6 +222,12 @@ export default function UserManagement() {
           </Button>
         }
       />
+
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {userStats.map((s) => (
+          <MiniStat key={s.title} {...s} loading={loading} />
+        ))}
+      </div>
 
       <Card>
         <div className="mb-4 flex flex-wrap gap-3">

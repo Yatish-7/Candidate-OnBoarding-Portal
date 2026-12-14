@@ -6,6 +6,7 @@ import { getDashboardSummary } from '../api/dashboard.js'
 import NameAvatar from '../components/NameAvatar.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import StatusTag from '../components/StatusTag.jsx'
+import SummaryCounters from '../components/SummaryCounters.jsx'
 import { Button, Card, Input, Pagination, Select, Table, Tooltip, useToast } from '../ui/index.js'
 import { useAuth } from '../context/AuthContext.js'
 import { getErrorMessage } from '../utils/errors.js'
@@ -62,15 +63,17 @@ export default function CandidateList({ embedded = false, filters = {} }) {
   const toast = useToast()
 
   const [query, setQuery] = useState({ search: '', status: '', dojToday: false, page: 0, size: 10 })
-  const [joiningToday, setJoiningToday] = useState(0)
+  // On the standalone Candidates page we show a role-scoped analytics strip + the "joins today" nudge.
+  const [summary, setSummary] = useState(null)
+  const joiningToday = summary?.dojToday ?? 0
   const showJoiningToday = !embedded && ['SALES_LEAD', 'SALES_MANAGER', 'HR'].includes(role)
 
   useEffect(() => {
-    if (!showJoiningToday) return
+    if (embedded) return
     getDashboardSummary()
-      .then((summary) => setJoiningToday(summary.dojToday ?? 0))
-      .catch(() => setJoiningToday(0))
-  }, [showJoiningToday])
+      .then(setSummary)
+      .catch(() => setSummary(null))
+  }, [embedded])
 
   const [result, setResult] = useState({ content: [], totalElements: 0 })
   const [loading, setLoading] = useState(true)
@@ -107,6 +110,8 @@ export default function CandidateList({ embedded = false, filters = {} }) {
   return (
     <>
       {!embedded && <PageHeader title="Candidates" subtitle={VISIBILITY_HINTS[role]} extra={newButton} />}
+
+      {!embedded && <SummaryCounters summary={summary} loading={!summary} />}
 
       {showJoiningToday && joiningToday > 0 && (
         <Card className="mb-4 border-brand/30 bg-brand-soft/50" bodyClassName="flex flex-wrap items-center gap-4 p-4">

@@ -7,7 +7,10 @@ import {
   PlusOutlined,
   RightOutlined,
   SearchOutlined,
+  TeamOutlined,
   UnorderedListOutlined,
+  UserOutlined,
+  WarningOutlined,
 } from '@ant-design/icons'
 import {
   addMember,
@@ -25,6 +28,7 @@ import {
   updateTeam,
 } from '../api/teams.js'
 import { getUsersByRole } from '../api/users.js'
+import MiniStat from '../components/MiniStat.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import { Button, Card, CenterSpinner, Drawer, Field, Input, Modal, Select, cn, useConfirm, useToast } from '../ui/index.js'
 import { useAuth } from '../context/AuthContext.js'
@@ -39,6 +43,8 @@ export default function TeamManagement() {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [managerFilter, setManagerFilter] = useState(undefined) // undefined | managerId | 'none'
+  const [coverageFilter, setCoverageFilter] = useState(undefined) // undefined | 'needs-lead' | 'no-recruiters' | 'full'
   // Grid or list view (remembered per browser)
   const [view, setView] = useState(() => {
     try {
@@ -158,8 +164,29 @@ export default function TeamManagement() {
   const visibleTeams = isAdmin
     ? teams
     : teams.filter((t) => t.salesLead?.id === user.id || t.salesManager?.id === user.id || t.id === user.teamId)
+
+  // Analytics strip, over the teams this user can see.
+  const totalRecruiters = visibleTeams.reduce((sum, t) => sum + recruiterCount(t), 0)
+  const teamStats = [
+    { title: 'Teams', value: visibleTeams.length, icon: <ApartmentOutlined />, color: '#4f46e5', background: '#eef2ff' },
+    { title: 'Recruiters', value: totalRecruiters, icon: <TeamOutlined />, color: '#16a34a', background: '#f0fdf4' },
+    {
+      title: 'Needs a lead',
+      value: visibleTeams.filter((t) => teamLeads(t).length === 0).length,
+      icon: <WarningOutlined />,
+      color: '#d97706',
+      background: '#fffbeb',
+    },
+    { title: 'No manager', value: visibleTeams.filter((t) => !t.salesManager).length, icon: <UserOutlined />, color: '#475569', background: '#f1f5f9' },
+  ]
+
   const term = search.trim().toLowerCase()
-  const shownTeams = term ? visibleTeams.filter((t) => t.name.toLowerCase().includes(term)) : visibleTeams
+  let shownTeams = term ? visibleTeams.filter((t) => t.name.toLowerCase().includes(term)) : visibleTeams
+  if (managerFilter === 'none') shownTeams = shownTeams.filter((t) => !t.salesManager)
+  else if (managerFilter) shownTeams = shownTeams.filter((t) => t.salesManager?.id === managerFilter)
+  if (coverageFilter === 'needs-lead') shownTeams = shownTeams.filter((t) => teamLeads(t).length === 0)
+  else if (coverageFilter === 'no-recruiters') shownTeams = shownTeams.filter((t) => recruiterCount(t) === 0)
+  else if (coverageFilter === 'full') shownTeams = shownTeams.filter((t) => teamLeads(t).length > 0 && recruiterCount(t) > 0)
 
   // The team whose manage drawer is open — re-derived from state so it stays fresh after a reload
   const manageTeam = manageId != null ? visibleTeams.find((t) => t.id === manageId) ?? null : null
@@ -351,6 +378,12 @@ export default function TeamManagement() {
         }
       />
 
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {teamStats.map((s) => (
+          <MiniStat key={s.title} {...s} loading={loading} />
+        ))}
+      </div>
+
       {loading ? (
         <CenterSpinner />
       ) : visibleTeams.length === 0 ? (
@@ -360,13 +393,37 @@ export default function TeamManagement() {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <Input
-              className="max-w-sm flex-1"
-              prefix={<SearchOutlined />}
-              placeholder="Search teams"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <Input
+                className="w-full sm:w-64"
+                prefix={<SearchOutlined />}
+                placeholder="Search teams"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {isAdmin && (
+                <Select
+                  className="w-full sm:w-52"
+                  placeholder="Any manager"
+                  allowClear
+                  value={managerFilter}
+                  onChange={setManagerFilter}
+                  options={[{ value: 'none', label: 'No manager' }, ...managerOptions]}
+                />
+              )}
+              <Select
+                className="w-full sm:w-48"
+                placeholder="Any coverage"
+                allowClear
+                value={coverageFilter}
+                onChange={setCoverageFilter}
+                options={[
+                  { value: 'needs-lead', label: 'Needs a lead' },
+                  { value: 'no-recruiters', label: 'No recruiters' },
+                  { value: 'full', label: 'Lead + recruiters' },
+                ]}
+              />
+            </div>
             <div className="flex items-center gap-3">
               <span className="text-sm text-muted">
                 {shownTeams.length} of {visibleTeams.length} team{visibleTeams.length === 1 ? '' : 's'}
@@ -397,7 +454,7 @@ export default function TeamManagement() {
 
           {shownTeams.length === 0 ? (
             <Card>
-              <p className="py-8 text-center text-muted">No teams match “{search}”.</p>
+              <p className="py-8 text-center text-muted">No teams match your search or filters.</p>
             </Card>
           ) : view === 'grid' ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
