@@ -28,6 +28,8 @@ export async function createUser(data) {
     role: data.role,
     team: data.teamId ? { id: data.teamId } : null,
     location: data.location ?? null,
+    // Sales Managers only: the teams they oversee (omitted for other roles)
+    managedTeamIds: data.managedTeamIds,
   }
   const response = await client.post('/api/users', body)
   return normalizeUser(response.data)
@@ -42,6 +44,8 @@ export async function updateUser(id, data) {
     role: data.role,
     team: data.teamId ? { id: data.teamId } : null,
     location: data.location ?? null,
+    // Sales Managers only: the teams they oversee (omitted for other roles)
+    managedTeamIds: data.managedTeamIds,
     active: data.active,
   }
   const response = await client.put(`/api/users/${id}`, body)

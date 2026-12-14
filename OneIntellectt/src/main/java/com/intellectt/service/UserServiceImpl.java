@@ -91,6 +91,10 @@ public class UserServiceImpl implements UserService {
             team.setSalesLead(user);
             teamRepository.save(team);
         }
+        // A Sales Manager oversees the teams picked on the form (teams.sales_manager_id).
+        if (input.getRole() == Role.SALES_MANAGER) {
+            setManagedTeams(user, input.getManagedTeamIds());
+        }
         return user;
     }
 
@@ -192,6 +196,10 @@ public class UserServiceImpl implements UserService {
             team.setSalesLead(target);
             teamRepository.save(team);
         }
+        // A Sales Manager: reconcile the teams they oversee to the picked set (null = leave unchanged).
+        if (target.getRole() == Role.SALES_MANAGER) {
+            setManagedTeams(target, input.getManagedTeamIds());
+        }
         return target;
     }
 
@@ -292,11 +300,36 @@ public class UserServiceImpl implements UserService {
     }
 
     /**
-     * Roles that can be tied to a team (users.team_id). A Sales Manager's listed team is
-     * separate from the teams they actually oversee (teams.sales_manager_id, set on the Teams page).
+     * Roles tied to a single team via {@code users.team_id}: Recruiters (members) and Sales Leads
+     * (who lead it). A Sales Manager is NOT team-bound this way — they oversee several teams through
+     * {@code teams.sales_manager_id} ({@link #setManagedTeams}).
      */
     private static boolean isTeamBound(Role role) {
-        return role == Role.RECRUITER || role == Role.SALES_LEAD || role == Role.SALES_MANAGER;
+        return role == Role.RECRUITER || role == Role.SALES_LEAD;
+    }
+
+    /**
+     * Sets exactly which teams a Sales Manager oversees ({@code teams.sales_manager_id}): assigns the
+     * wanted teams (taking each from any other manager) and releases the ones no longer wanted. A null
+     * list leaves the current teams unchanged (the request didn't include them).
+     */
+    private void setManagedTeams(User manager, java.util.List<Long> teamIds) {
+        if (teamIds == null) {
+            return;
+        }
+        java.util.Set<Long> desired = new java.util.LinkedHashSet<>(teamIds);
+        for (Team current : teamRepository.findBySalesManager(manager)) {
+            if (!desired.contains(current.getId())) {
+                current.setSalesManager(null);
+                teamRepository.save(current);
+            }
+        }
+        for (Long id : desired) {
+            Team team = teamRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Team not found: " + id));
+            team.setSalesManager(manager);
+            teamRepository.save(team);
+        }
     }
 
     /** Blank → none; otherwise it must be one of the recruiter offices. */

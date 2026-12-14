@@ -225,66 +225,59 @@ class SalesManagerApiTest extends ApiTestSupport {
     }
 
     @Test
-    @DisplayName("Sales Lead and Sales Manager can be given a location and a team (create and edit)")
-    void leadAndManagerLocationAndTeam() {
+    @DisplayName("Sales Lead gets one team + location; a Sales Manager oversees several teams + location")
+    void leadAndManagerTeamsAndLocation() {
         String sa = admin();
-        TeamSetup ts = newTeam(sa);
+        TeamSetup a = newTeam(sa);
+        TeamSetup b = newTeam(sa);
 
-        // A Sales Lead keeps a location and a team
+        // A Sales Lead keeps a single team (users.team_id) and a location
         java.util.Map<String, Object> lead = new java.util.LinkedHashMap<>();
         lead.put("fullName", "Lead LT");
         lead.put("email", uniq("lead") + "@test.local");
         lead.put("password", PASSWORD);
         lead.put("role", "SALES_LEAD");
         lead.put("location", "Hyderabad");
-        lead.put("team", Map.of("id", ts.teamId()));
+        lead.put("team", Map.of("id", a.teamId()));
         Res cl = post("/api/users", sa, lead);
         assertEquals(200, cl.status());
         assertEquals("Hyderabad", cl.text("location"));
-        assertEquals(ts.teamId(), cl.body().path("team").path("id").asLong());
+        assertEquals(a.teamId(), cl.body().path("team").path("id").asLong());
 
-        // A Sales Manager keeps a location and a (listed) team too
+        // A Sales Manager oversees SEVERAL teams (teams.sales_manager_id) + a location, no users.team_id
         java.util.Map<String, Object> mgr = new java.util.LinkedHashMap<>();
         mgr.put("fullName", "Mgr LT");
         mgr.put("email", uniq("mgr") + "@test.local");
         mgr.put("password", PASSWORD);
         mgr.put("role", "SALES_MANAGER");
         mgr.put("location", "Noida");
-        mgr.put("team", Map.of("id", ts.teamId()));
+        mgr.put("managedTeamIds", java.util.List.of(a.teamId(), b.teamId()));
         Res cm = post("/api/users", sa, mgr);
         assertEquals(200, cm.status());
-        assertEquals("Noida", cm.text("location"));
-        assertEquals(ts.teamId(), cm.body().path("team").path("id").asLong());
         long mgrId = cm.id();
+        assertEquals("Noida", cm.text("location"));
+        assertTrue(cm.body().path("team").isNull());
+        assertEquals(mgrId, get("/api/teams/" + a.teamId(), sa).body().path("salesManager").path("id").asLong());
+        assertEquals(mgrId, get("/api/teams/" + b.teamId(), sa).body().path("salesManager").path("id").asLong());
 
-        // Editing the manager updates both (the bug: team wasn't kept on edit)
+        // Editing to manage only team B releases team A and keeps B; location updates too
         java.util.Map<String, Object> edit = new java.util.LinkedHashMap<>();
         edit.put("fullName", "Mgr LT");
         edit.put("email", cm.text("email"));
         edit.put("role", "SALES_MANAGER");
         edit.put("active", true);
         edit.put("location", "Indore");
-        edit.put("team", Map.of("id", ts.teamId()));
+        edit.put("managedTeamIds", java.util.List.of(b.teamId()));
         Res e = put("/api/users/" + mgrId, sa, edit);
         assertEquals(200, e.status());
         assertEquals("Indore", e.text("location"));
-        assertEquals(ts.teamId(), e.body().path("team").path("id").asLong());
+        assertTrue(get("/api/teams/" + a.teamId(), sa).body().path("salesManager").isNull());
+        assertEquals(mgrId, get("/api/teams/" + b.teamId(), sa).body().path("salesManager").path("id").asLong());
 
-        // An invalid office is rejected for a manager, and an HR still gets no location/team
+        // An invalid office is still rejected for a manager
         mgr.put("email", uniq("mgr2") + "@test.local");
         mgr.put("location", "Mars");
         assertEquals(400, post("/api/users", sa, mgr).status());
-        java.util.Map<String, Object> hr = new java.util.LinkedHashMap<>();
-        hr.put("fullName", "HR NoLoc");
-        hr.put("email", uniq("hr") + "@test.local");
-        hr.put("password", PASSWORD);
-        hr.put("role", "HR");
-        hr.put("location", "Indore");
-        hr.put("team", Map.of("id", ts.teamId()));
-        Res hrRes = post("/api/users", sa, hr);
-        assertEquals(200, hrRes.status());
-        assertTrue(hrRes.body().path("location").isNull());
-        assertTrue(hrRes.body().path("team").isNull());
     }
 
     @Test

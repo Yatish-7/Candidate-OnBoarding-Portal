@@ -1,6 +1,7 @@
 package com.intellectt.model;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.hibernate.envers.Audited;
 import org.hibernate.envers.NotAudited;
@@ -22,6 +23,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 /**
  * A portal user. Every user has exactly one {@link Role}. Recruiters (and the
@@ -70,6 +72,16 @@ public class User {
      * Copied onto every candidate they submit, so recruiters never type it in.
      */
     private String location;
+
+    /**
+     * Sales Managers only, write-only: the ids of the teams this manager oversees. NOT a column
+     * (the link lives on {@code teams.sales_manager_id}); accepted from the Users form and reconciled
+     * by {@code UserServiceImpl}. Never serialised, never audited.
+     */
+    @Transient
+    @NotAudited
+    @JsonProperty(access = Access.WRITE_ONLY)
+    private List<Long> managedTeamIds;
 
     @Column(nullable = false)
     private boolean active = true;
@@ -155,6 +167,14 @@ public class User {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    public List<Long> getManagedTeamIds() {
+        return managedTeamIds;
+    }
+
+    public void setManagedTeamIds(List<Long> managedTeamIds) {
+        this.managedTeamIds = managedTeamIds;
     }
 
     public boolean isActive() {

@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createUser, updateUser } from '../api/users.js'
+import { listTeams } from '../api/teams.js'
 import Modal from '../ui/Modal.jsx'
 import Button from '../ui/Button.jsx'
 import Field from '../ui/Field.jsx'
 import Select from '../ui/Select.jsx'
 import { Input, PasswordInput } from '../ui/Input.jsx'
+import { cn } from '../ui/cn.js'
 import { useToast } from '../ui/feedback.jsx'
 import { useAuth } from '../context/AuthContext.js'
 import { fieldErrorMap, getErrorMessage } from '../utils/errors.js'
@@ -27,9 +29,20 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
   }))
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  // Sales Managers oversee several teams (teams.sales_manager_id); kept separate from values
+  const [managedTeamIds, setManagedTeamIds] = useState([])
   const toast = useToast()
   const { user: currentUser } = useAuth()
   const isEditingSelf = user?.id === currentUserId
+
+  // When editing a Sales Manager, prefill the teams they currently oversee
+  useEffect(() => {
+    if (user?.role === 'SALES_MANAGER') {
+      listTeams()
+        .then((all) => setManagedTeamIds(all.filter((t) => t.salesManager?.id === user.id).map((t) => t.id)))
+        .catch(() => {})
+    }
+  }, [user])
 
   // An Admin manages every role except Super Admin, so hide that option for them.
   const roleOptions = currentUser.role === 'ADMIN' ? ROLE_OPTIONS.filter((o) => o.value !== 'SUPER_ADMIN') : ROLE_OPTIONS
@@ -66,6 +79,7 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
       email: values.email,
       role: values.role,
       teamId: needsTeam ? values.teamId ?? null : null,
+      managedTeamIds: isManager ? managedTeamIds : undefined,
       location: hasLocation ? values.location ?? null : null,
       active: user?.active ?? true,
     }
@@ -138,9 +152,7 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
             hint={
               values.role === 'SALES_LEAD'
                 ? 'Optional — you can assign the team later from the Teams page (each team has one Sales Lead).'
-                : isManager
-                  ? 'Optional. The teams this manager oversees are set on the Teams page; this is their listed team.'
-                  : 'Optional — you can add them to a team later from the Teams page.'
+                : 'Optional — you can add them to a team later from the Teams page.'
             }
           >
             <Select
@@ -150,6 +162,32 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
               value={values.teamId}
               onChange={(val) => set('teamId', val)}
             />
+          </Field>
+        )}
+        {isManager && (
+          <Field label="Teams managed" hint="A Sales Manager can oversee several teams. Pick all of the teams they manage.">
+            {teams.length === 0 ? (
+              <p className="text-sm text-muted">No teams yet — create teams first on the Teams page.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {teams.map((team) => {
+                  const on = managedTeamIds.includes(team.id)
+                  return (
+                    <button
+                      key={team.id}
+                      type="button"
+                      onClick={() => setManagedTeamIds((cur) => (on ? cur.filter((x) => x !== team.id) : [...cur, team.id]))}
+                      className={cn(
+                        'rounded-full border px-3 py-1 text-sm transition-colors',
+                        on ? 'border-brand bg-brand text-white' : 'border-line bg-white text-ink hover:border-brand',
+                      )}
+                    >
+                      {team.name}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </Field>
         )}
       </div>
