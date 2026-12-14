@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DeleteOutlined, DownOutlined, EditOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, DeleteOutlined, EditOutlined, PlusOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons'
 import {
   addMember,
   assignSalesLead,
@@ -13,7 +13,7 @@ import {
 } from '../api/teams.js'
 import { getUsersByRole } from '../api/users.js'
 import PageHeader from '../components/PageHeader.jsx'
-import { Button, Card, CenterSpinner, Field, Input, Modal, Select, cn, useConfirm, useToast } from '../ui/index.js'
+import { Button, Card, CenterSpinner, Drawer, Field, Input, Modal, Select, cn, useConfirm, useToast } from '../ui/index.js'
 import { useAuth } from '../context/AuthContext.js'
 import { getErrorMessage } from '../utils/errors.js'
 
@@ -25,11 +25,12 @@ export default function TeamManagement() {
   const [teams, setTeams] = useState([])
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(null) // null | 'new' | team
   const [teamForm, setTeamForm] = useState({ name: '', salesLeadId: undefined, salesManagerId: undefined })
   const [nameError, setNameError] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [expanded, setExpanded] = useState(new Set())
+  const [manageId, setManageId] = useState(null) // which team's manage drawer is open
   const [toAdd, setToAdd] = useState({})
 
   function load() {
@@ -112,7 +113,10 @@ export default function TeamManagement() {
       confirmText: 'Delete',
       danger: true,
     })
-    if (ok) run(deleteTeam(team.id), `Team "${team.name}" deleted`, 'Could not delete the team')
+    if (ok) {
+      setManageId(null)
+      run(deleteTeam(team.id), `Team "${team.name}" deleted`, 'Could not delete the team')
+    }
   }
 
   async function removeRecruiter(team, r) {
@@ -123,153 +127,165 @@ export default function TeamManagement() {
   const visibleTeams = isAdmin
     ? teams
     : teams.filter((t) => t.salesLead?.id === user.id || t.salesManager?.id === user.id || t.id === user.teamId)
+  const term = search.trim().toLowerCase()
+  const shownTeams = term ? visibleTeams.filter((t) => t.name.toLowerCase().includes(term)) : visibleTeams
 
-  function toggle(id) {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  // The team whose manage drawer is open — re-derived from state so it stays fresh after a reload
+  const manageTeam = manageId != null ? visibleTeams.find((t) => t.id === manageId) ?? null : null
+
+  function recruiterCount(team) {
+    return team.members.filter((m) => m.role === 'RECRUITER').length
   }
 
   function TeamCard({ team }) {
-    const isOpen = expanded.has(team.id)
+    const count = recruiterCount(team)
+    return (
+      <button
+        type="button"
+        onClick={() => setManageId(team.id)}
+        className="group flex h-full flex-col rounded-2xl border border-line bg-white p-5 text-left shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-[var(--shadow-lift)]"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-[15px] font-bold text-ink">{team.name}</div>
+            <div className="mt-0.5 text-xs text-muted">
+              {count} recruiter{count === 1 ? '' : 's'}
+            </div>
+          </div>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand transition-transform duration-200 group-hover:scale-105">
+            <ApartmentOutlined />
+          </span>
+        </div>
+        <div className="mt-4 space-y-1.5 text-sm">
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-faint">Lead</span>
+            <span className="truncate text-ink">{team.salesLead?.name ?? '— none —'}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-faint">Manager</span>
+            <span className="truncate text-ink">{team.salesManager?.name ?? '— none —'}</span>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center gap-1 text-sm font-semibold text-brand">
+          Manage
+          <RightOutlined className="text-[11px] transition-transform duration-200 group-hover:translate-x-0.5" />
+        </div>
+      </button>
+    )
+  }
+
+  // The management panel shown in the drawer for the selected team
+  function ManagePanel({ team }) {
     const teamRecruiters = team.members.filter((m) => m.role === 'RECRUITER')
     const addable = recruiters.filter((r) => !r.teamId)
     const picked = toAdd[team.id] || []
-
     return (
-      <Card bodyClassName="p-0">
-        <div className="flex items-center justify-between gap-3 p-4">
-          <button type="button" onClick={() => toggle(team.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            <span className="text-faint">{isOpen ? <DownOutlined /> : <RightOutlined />}</span>
-            <div className="min-w-0">
-              <div className="font-semibold text-ink">{team.name}</div>
-              <div className="truncate text-xs text-muted">
-                Lead: {team.salesLead?.name ?? '— none —'} · Manager: {team.salesManager?.name ?? '— none —'} · {teamRecruiters.length} recruiter
-                {teamRecruiters.length === 1 ? '' : 's'}
-              </div>
-            </div>
-          </button>
-          {isAdmin && (
-            <div className="flex gap-2">
-              <Button size="sm" icon={<EditOutlined />} onClick={() => openForm(team)}>
-                Rename
-              </Button>
-              <Button size="sm" variant="danger-ghost" icon={<DeleteOutlined />} onClick={() => removeTeam(team)}>
-                Delete
-              </Button>
-            </div>
+      <div className="space-y-6">
+        {isAdmin && (
+          <div className="flex gap-2">
+            <Button size="sm" icon={<EditOutlined />} onClick={() => openForm(team)}>
+              Rename
+            </Button>
+            <Button size="sm" variant="danger-ghost" icon={<DeleteOutlined />} onClick={() => removeTeam(team)}>
+              Delete team
+            </Button>
+          </div>
+        )}
+
+        <div>
+          <p className="text-sm font-semibold text-ink">Sales Lead</p>
+          {isAdmin ? (
+            <>
+              <p className="mb-2 mt-0.5 text-xs text-muted">The Sales Lead approves this team&apos;s candidates.</p>
+              <Select
+                placeholder="Choose a Sales Lead"
+                allowClear
+                value={team.salesLead?.id}
+                options={leadOptions}
+                onChange={(userId) => (userId ? run(assignSalesLead(team.id, userId), 'Sales Lead updated', 'Could not set the lead') : undefined)}
+              />
+            </>
+          ) : (
+            <p className="mt-0.5 text-sm text-ink">{team.salesLead ? team.salesLead.name : '— none —'}</p>
           )}
         </div>
 
-        {isOpen && (
-          <div className="space-y-5 border-t border-line p-4">
-            <div>
-              <p className="text-sm font-semibold text-ink">Sales Lead</p>
-              {isAdmin ? (
-                <>
-                  <p className="mb-2 mt-0.5 text-xs text-muted">The Sales Lead approves this team&apos;s candidates.</p>
-                  <Select
-                    className="max-w-xl"
-                    placeholder="Choose a Sales Lead"
-                    allowClear
-                    value={team.salesLead?.id}
-                    options={leadOptions}
-                    onChange={(userId) =>
-                      userId
-                        ? run(assignSalesLead(team.id, userId), 'Sales Lead updated', 'Could not set the lead')
-                        : undefined
-                    }
-                  />
-                </>
-              ) : (
-                <p className="mt-0.5 text-sm text-ink">{team.salesLead ? team.salesLead.name : '— none —'}</p>
-              )}
-            </div>
+        <div>
+          <p className="text-sm font-semibold text-ink">Sales Manager</p>
+          {isAdmin ? (
+            <>
+              <p className="mb-2 mt-0.5 text-xs text-muted">Oversees this team (and others) and can approve its candidates, just like the Sales Lead. Either one is enough.</p>
+              <Select
+                placeholder="Choose a Sales Manager"
+                allowClear
+                value={team.salesManager?.id}
+                options={managerOptions}
+                onChange={(userId) =>
+                  userId
+                    ? run(assignSalesManager(team.id, userId), 'Sales Manager updated', 'Could not set the manager')
+                    : run(removeSalesManager(team.id), 'Sales Manager removed', 'Could not remove the manager')
+                }
+              />
+            </>
+          ) : (
+            <p className="mt-0.5 text-sm text-ink">{team.salesManager ? team.salesManager.name : '— none —'}</p>
+          )}
+        </div>
 
-            <div>
-              <p className="text-sm font-semibold text-ink">Sales Manager</p>
-              {isAdmin ? (
-                <>
-                  <p className="mb-2 mt-0.5 text-xs text-muted">Oversees this team (and others) and can approve its candidates, just like the Sales Lead. Either one is enough.</p>
-                  <Select
-                    className="max-w-xl"
-                    placeholder="Choose a Sales Manager"
-                    allowClear
-                    value={team.salesManager?.id}
-                    options={managerOptions}
-                    onChange={(userId) =>
-                      userId
-                        ? run(assignSalesManager(team.id, userId), 'Sales Manager updated', 'Could not set the manager')
-                        : run(removeSalesManager(team.id), 'Sales Manager removed', 'Could not remove the manager')
-                    }
-                  />
-                </>
-              ) : (
-                <p className="mt-0.5 text-sm text-ink">{team.salesManager ? team.salesManager.name : '— none —'}</p>
-              )}
-            </div>
+        <div>
+          <p className="mb-2 text-sm font-semibold text-ink">Recruiters ({teamRecruiters.length})</p>
+          {teamRecruiters.length === 0 ? (
+            <p className="text-sm text-muted">No recruiters in this team yet.</p>
+          ) : (
+            <ul className="divide-y divide-line rounded-xl border border-line">
+              {teamRecruiters.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-ink">{r.name}</div>
+                    <div className="truncate text-xs text-muted">{r.email}</div>
+                  </div>
+                  <Button size="sm" variant="danger-ghost" icon={<DeleteOutlined />} onClick={() => removeRecruiter(team, r)}>
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
 
-            <div>
-              <p className="mb-2 text-sm font-semibold text-ink">Recruiters ({teamRecruiters.length})</p>
-              {teamRecruiters.length === 0 ? (
-                <p className="text-sm text-muted">No recruiters in this team yet.</p>
-              ) : (
-                <ul className="divide-y divide-line rounded-xl border border-line">
-                  {teamRecruiters.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-ink">{r.name}</div>
-                        <div className="truncate text-xs text-muted">{r.email}</div>
-                      </div>
-                      <Button size="sm" variant="danger-ghost" icon={<DeleteOutlined />} onClick={() => removeRecruiter(team, r)}>
-                        Remove
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <div className="mt-4">
-                <p className="mb-2 text-sm font-semibold text-ink">Add recruiters</p>
-                {addable.length === 0 ? (
-                  <p className="text-sm text-muted">
-                    No unassigned recruiters available. A recruiter already in a team must be removed first (or create new recruiters on the Users page).
-                  </p>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap gap-2">
-                      {addable.map((r) => {
-                        const on = picked.includes(r.id)
-                        return (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() =>
-                              setToAdd((cur) => ({ ...cur, [team.id]: on ? picked.filter((x) => x !== r.id) : [...picked, r.id] }))
-                            }
-                            className={cn(
-                              'rounded-full border px-3 py-1 text-sm transition-colors',
-                              on ? 'border-brand bg-brand text-white' : 'border-line bg-white text-ink hover:border-brand',
-                            )}
-                          >
-                            {r.name}
-                          </button>
-                        )
-                      })}
-                    </div>
-                    <Button variant="primary" icon={<PlusOutlined />} className="mt-3" disabled={!picked.length} onClick={() => addSelected(team)}>
-                      Add {picked.length || ''} {picked.length === 1 ? 'recruiter' : 'recruiters'}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
+          <div className="mt-4">
+            <p className="mb-2 text-sm font-semibold text-ink">Add recruiters</p>
+            {addable.length === 0 ? (
+              <p className="text-sm text-muted">
+                No unassigned recruiters available. A recruiter already in a team must be removed first (or create new recruiters on the Users page).
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  {addable.map((r) => {
+                    const on = picked.includes(r.id)
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setToAdd((cur) => ({ ...cur, [team.id]: on ? picked.filter((x) => x !== r.id) : [...picked, r.id] }))}
+                        className={cn(
+                          'rounded-full border px-3 py-1 text-sm transition-colors',
+                          on ? 'border-brand bg-brand text-white' : 'border-line bg-white text-ink hover:border-brand',
+                        )}
+                      >
+                        {r.name}
+                      </button>
+                    )
+                  })}
+                </div>
+                <Button variant="primary" icon={<PlusOutlined />} className="mt-3" disabled={!picked.length} onClick={() => addSelected(team)}>
+                  Add {picked.length || ''} {picked.length === 1 ? 'recruiter' : 'recruiters'}
+                </Button>
+              </>
+            )}
           </div>
-        )}
-      </Card>
+        </div>
+      </div>
     )
   }
 
@@ -294,13 +310,40 @@ export default function TeamManagement() {
           <p className="py-8 text-center text-muted">No teams to show.</p>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {visibleTeams.map((team) => (
-            <TeamCard key={team.id} team={team} />
-          ))}
-        </div>
+        <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <Input
+              className="max-w-sm flex-1"
+              prefix={<SearchOutlined />}
+              placeholder="Search teams"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <span className="text-sm text-muted">
+              {shownTeams.length} of {visibleTeams.length} team{visibleTeams.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          {shownTeams.length === 0 ? (
+            <Card>
+              <p className="py-8 text-center text-muted">No teams match “{search}”.</p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {shownTeams.map((team) => (
+                <TeamCard key={team.id} team={team} />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
+      {/* Manage one team */}
+      <Drawer open={!!manageTeam} onClose={() => setManageId(null)} width={480} title={manageTeam ? manageTeam.name : ''}>
+        {manageTeam && <ManagePanel team={manageTeam} />}
+      </Drawer>
+
+      {/* Create / rename team */}
       <Modal
         open={!!formOpen}
         onClose={() => setFormOpen(null)}
@@ -330,7 +373,7 @@ export default function TeamManagement() {
           <Field label="Sales Lead (optional)">
             <Select allowClear placeholder="Choose a Sales Lead" options={leadOptions} value={teamForm.salesLeadId} onChange={(val) => setTeamForm((f) => ({ ...f, salesLeadId: val }))} />
           </Field>
-          <Field label="Sales Manager (optional)" hint="A Sales Manager can oversee several teams. To take one away, use the team's row.">
+          <Field label="Sales Manager (optional)" hint="A Sales Manager can oversee several teams. To take one away, open its Manage panel.">
             <Select allowClear placeholder="Choose a Sales Manager" options={managerOptions} value={teamForm.salesManagerId} onChange={(val) => setTeamForm((f) => ({ ...f, salesManagerId: val }))} />
           </Field>
         </div>
