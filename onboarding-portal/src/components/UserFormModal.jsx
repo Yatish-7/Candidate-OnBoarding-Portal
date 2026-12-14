@@ -10,8 +10,8 @@ import { cn } from '../ui/cn.js'
 import { useToast } from '../ui/feedback.jsx'
 import { useAuth } from '../context/AuthContext.js'
 import { fieldErrorMap, getErrorMessage } from '../utils/errors.js'
-import { RECRUITER_LOCATION_OPTIONS } from '../utils/options.js'
-import { LOCATION_ROLES, ROLE_OPTIONS, TEAM_ROLES } from '../utils/roles.js'
+import { INTERNAL_ENTITY_OPTIONS, RECRUITER_LOCATION_OPTIONS } from '../utils/options.js'
+import { ENTITY_ROLES, LOCATION_ROLES, ROLE_OPTIONS, TEAM_ROLES } from '../utils/roles.js'
 import { isAllowedEmail } from '../utils/emailDomains.js'
 import { PASSWORD_HINT, validatePassword } from '../utils/passwordRules.js'
 
@@ -25,6 +25,7 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
     password: '',
     role: user?.role ?? 'RECRUITER',
     location: user?.location ?? undefined,
+    internalEntity: user?.internalEntity ?? undefined,
     teamId: user?.teamId ?? undefined,
   }))
   const [errors, setErrors] = useState({})
@@ -48,6 +49,7 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
   const roleOptions = currentUser.role === 'ADMIN' ? ROLE_OPTIONS.filter((o) => o.value !== 'SUPER_ADMIN') : ROLE_OPTIONS
   const needsTeam = TEAM_ROLES.includes(values.role)
   const hasLocation = LOCATION_ROLES.includes(values.role)
+  const hasEntity = ENTITY_ROLES.includes(values.role)
   const isManager = values.role === 'SALES_MANAGER'
 
   function set(name, value) {
@@ -81,6 +83,7 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
       teamId: needsTeam ? values.teamId ?? null : null,
       managedTeamIds: isManager ? managedTeamIds : undefined,
       location: hasLocation ? values.location ?? null : null,
+      internalEntity: hasEntity ? values.internalEntity ?? null : null,
       active: user?.active ?? true,
     }
     if (!user) data.password = values.password
@@ -144,6 +147,22 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
             }
           >
             <Select allowClear placeholder="Choose their office" options={RECRUITER_LOCATION_OPTIONS} value={values.location} onChange={(val) => set('location', val)} />
+          </Field>
+        )}
+        {hasEntity && (
+          <Field
+            label="Entity"
+            error={errors.internalEntity}
+            hint="Which placement entity they handle. They only see this entity's candidates (and ones whose payroll company is this entity)."
+          >
+            <Select
+              allowClear
+              placeholder="Choose their entity"
+              options={INTERNAL_ENTITY_OPTIONS}
+              value={values.internalEntity}
+              invalid={!!errors.internalEntity}
+              onChange={(val) => set('internalEntity', val)}
+            />
           </Field>
         )}
         {needsTeam && (

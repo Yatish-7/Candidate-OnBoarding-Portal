@@ -20,7 +20,7 @@ import { Badge, Button, Card, Input, Select, Table, Pagination, Tooltip, cn, use
 import { useAuth } from '../context/AuthContext.js'
 import { getErrorMessage } from '../utils/errors.js'
 import { formatDateTime, formatRelative } from '../utils/format.js'
-import { ROLE_LABELS, ROLE_OPTIONS } from '../utils/roles.js'
+import { ENTITY_ROLES, ROLE_LABELS, ROLE_OPTIONS } from '../utils/roles.js'
 import { tagColor } from '../utils/colors.js'
 
 // A color per role tag, so roles are easy to tell apart in the table
@@ -150,9 +150,13 @@ export default function UserManagement() {
     },
     { title: 'Role', dataIndex: 'role', render: (role) => <Badge color={tagColor(ROLE_COLORS[role])}>{ROLE_LABELS[role]}</Badge> },
     {
-      title: 'Team',
+      title: 'Team / Entity',
       dataIndex: 'teamName',
       render: (teamName, user) => {
+        // HR / Contracts / Payroll / Accounts belong to an entity, not a team.
+        if (ENTITY_ROLES.includes(user.role)) {
+          return user.internalEntity ? <Badge tone="neutral">{user.internalEntity}</Badge> : '—'
+        }
         if (user.role === 'SALES_MANAGER') {
           const names = teamsByManager[user.id] ?? []
           return names.length ? (

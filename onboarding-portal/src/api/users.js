@@ -28,6 +28,8 @@ export async function createUser(data) {
     role: data.role,
     team: data.teamId ? { id: data.teamId } : null,
     location: data.location ?? null,
+    // HR / Contracts / Payroll / Accounts only: their placement entity (ignored for other roles)
+    internalEntity: data.internalEntity ?? null,
     // Sales Managers only: the teams they oversee (omitted for other roles)
     managedTeamIds: data.managedTeamIds,
   }
@@ -44,6 +46,8 @@ export async function updateUser(id, data) {
     role: data.role,
     team: data.teamId ? { id: data.teamId } : null,
     location: data.location ?? null,
+    // HR / Contracts / Payroll / Accounts only: their placement entity (ignored for other roles)
+    internalEntity: data.internalEntity ?? null,
     // Sales Managers only: the teams they oversee (omitted for other roles)
     managedTeamIds: data.managedTeamIds,
     active: data.active,

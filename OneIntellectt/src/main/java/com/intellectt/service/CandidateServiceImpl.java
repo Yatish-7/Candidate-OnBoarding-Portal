@@ -79,6 +79,9 @@ public class CandidateServiceImpl implements CandidateService {
             "unitedpharmatechnologies", "kennedysoft", "shoolin-inc", "lumininc", "lumin-innovation",
             "kkrconsulting", "ubitz", "Intellectt", "NewMEK Software Solutions");
 
+    /** Our ten placement entities (each has its own HR / Contracts / Payroll / Accounts). */
+    static final List<String> INTERNAL_ENTITIES = PLACEMENT_COMPANIES.subList(0, 10);
+
     /** Payroll company choices: our ten entities, or "Other" with the name typed in (keep in step with options.js). */
     static final String PAYROLL_OTHER = "Other";
     static final int MAX_PAYROLL_OTHER_LENGTH = 100;
@@ -285,6 +288,9 @@ public class CandidateServiceImpl implements CandidateService {
         if (actor.getRole() != Role.HR) {
             throw new ForbiddenException("Only HR can act on this stage");
         }
+        if (!entitySees(actor, c)) {
+            throw new ForbiddenException("This candidate belongs to a different entity");
+        }
         // HR can only act once the Sales Lead has approved the candidate into review.
         if (c.getStatus() == CandidateStatus.PENDING_SALES_LEAD_APPROVAL
                 || c.getStatus() == CandidateStatus.SALES_LEAD_DECLINED) {
@@ -339,6 +345,9 @@ public class CandidateServiceImpl implements CandidateService {
         if (actor.getRole() != Role.CONTRACTS) {
             throw new ForbiddenException("Only the Contracts team can act on this stage");
         }
+        if (!entitySees(actor, c)) {
+            throw new ForbiddenException("This candidate belongs to a different entity");
+        }
         if (c.getStatus() != CandidateStatus.IN_HR_CONTRACTS_REVIEW
                 || c.getContractsDecision() != BranchDecision.PENDING) {
             throw new BadRequestException("Candidate is not awaiting Contracts review");
@@ -385,6 +394,9 @@ public class CandidateServiceImpl implements CandidateService {
         Candidate c = getById(id);
         if (actor.getRole() != role) {
             throw new ForbiddenException("Only " + label + " can act on this stage");
+        }
+        if (!entitySees(actor, c)) {
+            throw new ForbiddenException("This candidate belongs to a different entity");
         }
         BranchDecision mine = payroll ? c.getPayrollDecision() : c.getAccountsDecision();
         if (c.getStatus() != CandidateStatus.IN_PAYROLL_ACCOUNTS_REVIEW || mine != BranchDecision.PENDING) {
@@ -1051,13 +1063,26 @@ public class CandidateServiceImpl implements CandidateService {
             case SALES_LEAD -> c.getTeam() != null && actor.getTeam() != null
                     && c.getTeam().getId().equals(actor.getTeam().getId());
             case SALES_MANAGER -> managerOf(c) != null && managerOf(c).getId().equals(actor.getId());
-            case HR, CONTRACTS -> CandidateQueries.SALES_LEAD_APPROVED.contains(c.getStatus());
+            case HR, CONTRACTS -> CandidateQueries.SALES_LEAD_APPROVED.contains(c.getStatus()) && entitySees(actor, c);
             // Payroll and Accounts see a candidate only once HR AND Contracts have both approved
             case PAYROLL, ACCOUNTS -> c.getHrDecision() == BranchDecision.APPROVED
-                    && c.getContractsDecision() == BranchDecision.APPROVED;
+                    && c.getContractsDecision() == BranchDecision.APPROVED && entitySees(actor, c);
             // Admin manages users/teams only and has no candidate visibility.
             case ADMIN -> false;
         };
+    }
+
+    /**
+     * Entity isolation for HR / Contracts / Payroll / Accounts: the actor's entity must be the candidate's
+     * placement entity, or its payroll company (treated as a second owning entity when it differs). No entity
+     * set → sees nothing. Mirrors {@link CandidateQueries#visibleTo}.
+     */
+    private boolean entitySees(User actor, Candidate c) {
+        String entity = actor.getInternalEntity();
+        if (entity == null || entity.isBlank()) {
+            return false;
+        }
+        return entity.equalsIgnoreCase(c.getInternalEntity()) || entity.equalsIgnoreCase(c.getPayrollCompany());
     }
 
     // ---------------------------------------------------------------------

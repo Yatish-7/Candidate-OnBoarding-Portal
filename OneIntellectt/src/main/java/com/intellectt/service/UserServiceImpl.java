@@ -82,6 +82,7 @@ public class UserServiceImpl implements UserService {
         user.setMustChangePassword(true); // the admin chose it, so the user must replace it on first sign-in
         user.setRole(input.getRole());
         user.setLocation(hasLocation(input.getRole()) ? checkLocation(input.getLocation()) : null);
+        user.setInternalEntity(isEntityScoped(input.getRole()) ? checkEntity(input.getInternalEntity()) : null);
         user.setTeam(isTeamBound(input.getRole()) ? team : null);
         user.setActive(true);
         user = userRepository.save(user);
@@ -159,8 +160,9 @@ public class UserServiceImpl implements UserService {
         detachFromOtherLeadSlots(target, target.getRole() == Role.SALES_LEAD ? team : null);
 
         target.setTeam(team);
-        // Recruiters, Sales Leads and Sales Managers carry a location; everyone else none.
+        // Everyone but the Super Admin carries a location; HR/Contracts/Payroll/Accounts also an entity.
         target.setLocation(hasLocation(target.getRole()) ? checkLocation(input.getLocation()) : null);
+        target.setInternalEntity(isEntityScoped(target.getRole()) ? checkEntity(input.getInternalEntity()) : null);
 
         if (self && !input.isActive()) {
             throw new BadRequestException("You cannot deactivate your own account");
@@ -288,9 +290,17 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
     }
 
-    /** Recruiters, Sales Leads and Sales Managers carry an office location; other roles don't. */
+    /** Everyone except the Super Admin carries an office location. */
     private static boolean hasLocation(Role role) {
-        return role == Role.RECRUITER || role == Role.SALES_LEAD || role == Role.SALES_MANAGER;
+        return role != Role.SUPER_ADMIN;
+    }
+
+    /**
+     * Roles scoped to one placement entity: HR, Contracts, Payroll and Accounts. Each entity has its own,
+     * and they only see their entity's candidates ({@code users.internal_entity}).
+     */
+    private static boolean isEntityScoped(Role role) {
+        return role == Role.HR || role == Role.CONTRACTS || role == Role.PAYROLL || role == Role.ACCOUNTS;
     }
 
     /**
@@ -368,6 +378,18 @@ public class UserServiceImpl implements UserService {
                     + String.join(", ", CandidateServiceImpl.RECRUITER_LOCATIONS));
         }
         return location;
+    }
+
+    /** Blank → none; otherwise it must be one of the ten placement entities. */
+    private String checkEntity(String entity) {
+        if (entity == null || entity.isBlank()) {
+            return null;
+        }
+        if (!CandidateServiceImpl.INTERNAL_ENTITIES.contains(entity)) {
+            throw new BadRequestException("Entity must be one of: "
+                    + String.join(", ", CandidateServiceImpl.INTERNAL_ENTITIES));
+        }
+        return entity;
     }
 
     /** Takes every team off a Sales Manager (they changed role, were deactivated or deleted). */

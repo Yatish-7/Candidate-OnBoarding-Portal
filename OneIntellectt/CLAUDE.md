@@ -41,7 +41,8 @@ Recruiter enters the DOJ at intake; the Sales Lead approves it after approving t
 
 ### Roles & visibility
 Recruiter → own submissions · Sales Lead → own team · **Sales Manager → every team under them** · HR/Contracts → past Sales Lead
-approval · Payroll and Accounts → only after HR **and** Contracts both approved · **Admin → no
+approval **and only their own entity** · Payroll and Accounts → only after HR **and** Contracts both approved **and only their own
+entity** (each entity has its own HR/Contracts/Payroll/Accounts; a candidate is also visible to its payroll entity when that differs — see §6i) · **Admin → no
 candidates** (users & teams only, can't touch a Super Admin) · Super Admin → everything.
 **Only Super Admin and Admin manage users and teams** (a Super Admin can create more Super Admins; an Admin can't); a Sales Lead only adds/removes
 recruiters in their own team.
@@ -179,6 +180,21 @@ npm run dev    # :5173      npm run build · npm run lint
 - User-facing messages are short, plain sentences (they're shown as-is in the UI).
 
 ---
+
+## 6i. Per-entity HR / Contracts / Payroll / Accounts (14 Dec 2026)
+- These four roles now belong to ONE placement entity: `users.internal_entity` (`User.internalEntity`, one of the ten
+  entities). They have NO team; they carry a **location** too (so does Admin now — `hasLocation` = everyone but Super Admin).
+  `isEntityScoped` = HR, CONTRACTS, PAYROLL, ACCOUNTS; the Users form shows an **Entity** select for them.
+- **Entity isolation**: an entity's HR/Contracts/Payroll/Accounts only see and act on candidates whose placement entity is
+  theirs, OR whose payroll company is theirs (the same rule that copies both entities on the emails when placement ≠ payroll —
+  `emailEntities`). Enforced in `CandidateQueries.visibleTo`, `CandidateServiceImpl.canView` (`entitySees`), AND the four
+  branch-decision methods (`hrDecision` / `contractsDecision` / `payrollAccountsDecision` reject a different entity). **No
+  entity set → sees nothing.** Emails already isolate by entity (per-entity mailboxes via `emailEntities`); unchanged.
+- Frontend: `ENTITY_ROLES`, `LOCATION_ROLES` (now all but Super Admin) in `utils/roles.js`; `UserFormModal` Entity select
+  (`INTERNAL_ENTITY_OPTIONS`); Users table "Team / Entity" column shows the entity badge; `api/users.js` + `normalizeUser`
+  carry `internalEntity`.
+- **Existing databases need `docs/user-entity-migration.sql`** (adds `users.internal_entity` + `_aud`). Assign each existing
+  HR/Contracts/Payroll/Accounts user an entity, or they see nothing. Tests: `EntityIsolationApiTest`.
 
 ## 6h. Two Sales Leads per team (14 Dec 2026)
 - A team can have **up to two Sales Leads**: `teams.sales_lead_2_id` (`Team.salesLead2`, `@ManyToOne`) in addition to

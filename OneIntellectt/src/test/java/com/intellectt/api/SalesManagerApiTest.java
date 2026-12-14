@@ -203,9 +203,10 @@ class SalesManagerApiTest extends ApiTestSupport {
         Res created = post("/api/users", sa, body);
         assertEquals(200, created.status());
         assertEquals("Indore", created.text("location"));
+        // HR carries a location too now (each entity has its own HR); the location is kept.
         body.put("role", "HR");
         body.put("email", uniq("hrloc") + "@test.local");
-        assertTrue(post("/api/users", sa, body).body().path("location").isNull());
+        assertEquals("Indore", post("/api/users", sa, body).text("location"));
 
         // set Noida on the team's recruiter (an edit sends the whole user)
         Map<String, Object> edit = new java.util.LinkedHashMap<>();

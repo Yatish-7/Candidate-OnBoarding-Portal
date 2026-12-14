@@ -16,6 +16,8 @@ export function normalizeUser(raw) {
     salesLeadName: raw.salesLeadName ?? null,
     // Recruiters only: their office, copied onto every candidate they submit
     location: raw.location ?? null,
+    // HR / Contracts / Payroll / Accounts only: the placement entity they belong to
+    internalEntity: raw.internalEntity ?? null,
     salesManagerName: raw.salesManagerName ?? null,
     active: raw.active ?? true,
     // true until the user replaces a password an admin set (the backend enforces it)

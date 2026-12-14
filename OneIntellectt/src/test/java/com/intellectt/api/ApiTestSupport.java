@@ -138,6 +138,11 @@ public abstract class ApiTestSupport {
         if (teamId != null) {
             body.put("team", Map.of("id", teamId));
         }
+        // HR / Contracts / Payroll / Accounts are scoped to one entity; default to the entity the
+        // default candidate uses ("novozen") so these users see it. Override per test for isolation.
+        if (role.equals("HR") || role.equals("CONTRACTS") || role.equals("PAYROLL") || role.equals("ACCOUNTS")) {
+            body.put("internalEntity", "novozen");
+        }
         Res r = post("/api/users", adminToken, body);
         assertEquals(200, r.status(), () -> "create " + role + " failed: " + r.body());
         // New accounts must replace their admin-set password at first sign-in. Most tests are

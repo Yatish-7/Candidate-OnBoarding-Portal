@@ -74,6 +74,14 @@ public class User {
     private String location;
 
     /**
+     * HR / Contracts / Payroll / Accounts only: the placement entity (one of the ten) this user belongs to.
+     * They can see and act on a candidate only when this entity is the candidate's placement entity, or its
+     * payroll company when that differs from the placement entity. Other entities' candidates stay hidden.
+     */
+    @Column(name = "internal_entity")
+    private String internalEntity;
+
+    /**
      * Sales Managers only, write-only: the ids of the teams this manager oversees. NOT a column
      * (the link lives on {@code teams.sales_manager_id}); accepted from the Users form and reconciled
      * by {@code UserServiceImpl}. Never serialised, never audited.
@@ -167,6 +175,14 @@ public class User {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    public String getInternalEntity() {
+        return internalEntity;
+    }
+
+    public void setInternalEntity(String internalEntity) {
+        this.internalEntity = internalEntity;
     }
 
     public List<Long> getManagedTeamIds() {

@@ -100,12 +100,29 @@ final class CandidateQueries {
             case SALES_LEAD -> actor.getTeam() == null ? cb.disjunction()
                     : cb.equal(root.get("team").get("id"), actor.getTeam().getId());
             case SALES_MANAGER -> cb.equal(root.get("team").get("salesManager").get("id"), actor.getId());
-            case HR, CONTRACTS -> root.get("status").in(SALES_LEAD_APPROVED);
-            // Payroll and Accounts see a candidate only once HR AND Contracts have both approved
+            // Each entity has its own HR / Contracts; they only see their own entity's candidates.
+            case HR, CONTRACTS -> cb.and(root.get("status").in(SALES_LEAD_APPROVED), entityVisible(root, cb, actor));
+            // Payroll and Accounts see a candidate only once HR AND Contracts have both approved, and only
+            // for their own entity (or the payroll company's when it differs from the placement entity).
             case PAYROLL, ACCOUNTS -> cb.and(cb.equal(root.get("hrDecision"), BranchDecision.APPROVED),
-                    cb.equal(root.get("contractsDecision"), BranchDecision.APPROVED));
+                    cb.equal(root.get("contractsDecision"), BranchDecision.APPROVED), entityVisible(root, cb, actor));
             case ADMIN -> cb.disjunction(); // manages users/teams only, sees no candidates
         };
+    }
+
+    /**
+     * Entity isolation for HR / Contracts / Payroll / Accounts: a candidate is visible to the user's
+     * entity when it is the candidate's placement entity, or the candidate's payroll company (which the
+     * {@code emailEntities} rule treats as a second owning entity when it differs). A user with no entity
+     * set sees nothing.
+     */
+    private static jakarta.persistence.criteria.Predicate entityVisible(
+            jakarta.persistence.criteria.Root<Candidate> root, jakarta.persistence.criteria.CriteriaBuilder cb, User actor) {
+        String entity = actor.getInternalEntity();
+        if (entity == null || entity.isBlank()) {
+            return cb.disjunction();
+        }
+        return cb.or(cb.equal(root.get("internalEntity"), entity), cb.equal(root.get("payrollCompany"), entity));
     }
 
     /** Candidates whose Date of Joining is today (not declined, rejected or dropped out). */
