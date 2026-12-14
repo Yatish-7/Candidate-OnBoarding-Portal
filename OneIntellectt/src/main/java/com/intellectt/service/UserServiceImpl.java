@@ -81,8 +81,8 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(input.getPassword()));
         user.setMustChangePassword(true); // the admin chose it, so the user must replace it on first sign-in
         user.setRole(input.getRole());
-        user.setLocation(input.getRole() == Role.RECRUITER ? checkLocation(input.getLocation()) : null);
-        user.setTeam(team);
+        user.setLocation(hasLocation(input.getRole()) ? checkLocation(input.getLocation()) : null);
+        user.setTeam(isTeamBound(input.getRole()) ? team : null);
         user.setActive(true);
         user = userRepository.save(user);
 
@@ -142,7 +142,7 @@ public class UserServiceImpl implements UserService {
 
         // Only team-bound roles keep a team; everyone else is organisation-wide.
         Team team = resolveTeam(input, actor);
-        if (target.getRole() != Role.RECRUITER && target.getRole() != Role.SALES_LEAD) {
+        if (!isTeamBound(target.getRole())) {
             team = null;
         }
 
@@ -164,8 +164,8 @@ public class UserServiceImpl implements UserService {
         }
 
         target.setTeam(team);
-        // only recruiters have a location
-        target.setLocation(target.getRole() == Role.RECRUITER ? checkLocation(input.getLocation()) : null);
+        // Recruiters, Sales Leads and Sales Managers carry a location; everyone else none.
+        target.setLocation(hasLocation(target.getRole()) ? checkLocation(input.getLocation()) : null);
 
         if (self && !input.isActive()) {
             throw new BadRequestException("You cannot deactivate your own account");
@@ -284,6 +284,19 @@ public class UserServiceImpl implements UserService {
     public User getById(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
+    }
+
+    /** Recruiters, Sales Leads and Sales Managers carry an office location; other roles don't. */
+    private static boolean hasLocation(Role role) {
+        return role == Role.RECRUITER || role == Role.SALES_LEAD || role == Role.SALES_MANAGER;
+    }
+
+    /**
+     * Roles that can be tied to a team (users.team_id). A Sales Manager's listed team is
+     * separate from the teams they actually oversee (teams.sales_manager_id, set on the Teams page).
+     */
+    private static boolean isTeamBound(Role role) {
+        return role == Role.RECRUITER || role == Role.SALES_LEAD || role == Role.SALES_MANAGER;
     }
 
     /** Blank → none; otherwise it must be one of the recruiter offices. */

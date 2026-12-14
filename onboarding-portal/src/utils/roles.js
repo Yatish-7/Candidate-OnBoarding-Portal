@@ -16,8 +16,12 @@ export const ROLE_LABELS = {
 // Options for a role dropdown: [{ value: 'RECRUITER', label: 'Recruiter' }, ...]
 export const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))
 
-// Only these roles belong to a team
-export const TEAM_ROLES = ['RECRUITER', 'SALES_LEAD']
+// Roles that can be tied to a team in the user form (Sales Managers list a team here too;
+// the teams they actually oversee are still assigned on the Teams page)
+export const TEAM_ROLES = ['RECRUITER', 'SALES_LEAD', 'SALES_MANAGER']
+
+// Roles that have an office location on their profile
+export const LOCATION_ROLES = ['RECRUITER', 'SALES_LEAD', 'SALES_MANAGER']
 
 // Roles that take part in the candidate workflow (everyone except Admin, who only
 // manages users and teams). Used to gate the candidate pages/menu.

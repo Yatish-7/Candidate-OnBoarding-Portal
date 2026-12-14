@@ -9,7 +9,7 @@ import { useToast } from '../ui/feedback.jsx'
 import { useAuth } from '../context/AuthContext.js'
 import { fieldErrorMap, getErrorMessage } from '../utils/errors.js'
 import { RECRUITER_LOCATION_OPTIONS } from '../utils/options.js'
-import { ROLE_OPTIONS, TEAM_ROLES } from '../utils/roles.js'
+import { LOCATION_ROLES, ROLE_OPTIONS, TEAM_ROLES } from '../utils/roles.js'
 import { isAllowedEmail } from '../utils/emailDomains.js'
 import { PASSWORD_HINT, validatePassword } from '../utils/passwordRules.js'
 
@@ -34,6 +34,8 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
   // An Admin manages every role except Super Admin, so hide that option for them.
   const roleOptions = currentUser.role === 'ADMIN' ? ROLE_OPTIONS.filter((o) => o.value !== 'SUPER_ADMIN') : ROLE_OPTIONS
   const needsTeam = TEAM_ROLES.includes(values.role)
+  const hasLocation = LOCATION_ROLES.includes(values.role)
+  const isManager = values.role === 'SALES_MANAGER'
 
   function set(name, value) {
     setValues((v) => ({ ...v, [name]: value }))
@@ -64,7 +66,7 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
       email: values.email,
       role: values.role,
       teamId: needsTeam ? values.teamId ?? null : null,
-      location: values.role === 'RECRUITER' ? values.location ?? null : null,
+      location: hasLocation ? values.location ?? null : null,
       active: user?.active ?? true,
     }
     if (!user) data.password = values.password
@@ -118,8 +120,15 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
         <Field label="Role" required error={errors.role} hint={isEditingSelf ? "You can't change your own role." : undefined}>
           <Select options={roleOptions} value={values.role} disabled={isEditingSelf} onChange={(val) => set('role', val)} />
         </Field>
-        {values.role === 'RECRUITER' && (
-          <Field label="Location" hint="Shown automatically on every candidate this recruiter submits.">
+        {hasLocation && (
+          <Field
+            label="Location"
+            hint={
+              values.role === 'RECRUITER'
+                ? 'Shown automatically on every candidate this recruiter submits.'
+                : 'Their office location.'
+            }
+          >
             <Select allowClear placeholder="Choose their office" options={RECRUITER_LOCATION_OPTIONS} value={values.location} onChange={(val) => set('location', val)} />
           </Field>
         )}
@@ -129,7 +138,9 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
             hint={
               values.role === 'SALES_LEAD'
                 ? 'Optional — you can assign the team later from the Teams page (each team has one Sales Lead).'
-                : 'Optional — you can add them to a team later from the Teams page.'
+                : isManager
+                  ? 'Optional. The teams this manager oversees are set on the Teams page; this is their listed team.'
+                  : 'Optional — you can add them to a team later from the Teams page.'
             }
           >
             <Select

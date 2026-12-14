@@ -208,7 +208,9 @@ the frontend repeats it in `utils/emailDomains.js` (keep both lists in step). Th
 
 ## 6a. Sales Manager (added 26 Oct 2026)
 - Role `SALES_MANAGER`; `teams.sales_manager_id` points a team at its manager (one manager, many teams).
-  Only Super Admin / Admin assign it. A manager has no team of their own.
+  Only Super Admin / Admin assign the teams a manager oversees (Teams page). A manager (like a Sales Lead) may also
+  have a **listed team** (`users.team_id`) and a **location**, set on the Users page — `UserServiceImpl.isTeamBound` /
+  `hasLocation` = RECRUITER, SALES_LEAD, SALES_MANAGER. The listed team does not drive visibility (that's `sales_manager_id`).
 - A manager sees, approves, declines and approves the DOJ of candidates from the teams under them,
   same as the team's Sales Lead. Whoever acts first wins; the other gets a 400 ("not awaiting").
 - Sales Lead / Manager decline = `POST /{id}/sales-lead/decline`, comment required, status
