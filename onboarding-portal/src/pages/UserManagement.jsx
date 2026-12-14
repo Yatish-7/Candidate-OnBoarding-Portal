@@ -16,7 +16,7 @@ import MiniStat from '../components/MiniStat.jsx'
 import NameAvatar from '../components/NameAvatar.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import UserFormModal from '../components/UserFormModal.jsx'
-import { Badge, Button, Card, Input, Select, Table, Pagination, Tooltip, useConfirm, useToast } from '../ui/index.js'
+import { Badge, Button, Card, Input, Select, Table, Pagination, Tooltip, cn, useConfirm, useToast } from '../ui/index.js'
 import { useAuth } from '../context/AuthContext.js'
 import { getErrorMessage } from '../utils/errors.js'
 import { formatDateTime, formatRelative } from '../utils/format.js'
@@ -114,6 +114,10 @@ export default function UserManagement() {
   for (const t of teams) {
     if (t.salesManager) (teamsByManager[t.salesManager.id] ??= []).push(t.name)
   }
+
+  // How many users hold each role (over every user, not just the filtered page).
+  const roleCounts = {}
+  for (const u of users) roleCounts[u.role] = (roleCounts[u.role] ?? 0) + 1
 
   // Analytics strip (computed over every user, not just the filtered page).
   const userStats = [
@@ -228,6 +232,33 @@ export default function UserManagement() {
           <MiniStat key={s.title} {...s} loading={loading} />
         ))}
       </div>
+
+      <Card className="mb-5" bodyClassName="p-4">
+        <p className="mb-3 text-sm font-semibold text-ink">Users by role</p>
+        <div className="flex flex-wrap gap-2">
+          {ROLE_OPTIONS.map(({ value, label }) => {
+            const active = roleFilter === value
+            return (
+              <button
+                key={value}
+                type="button"
+                title={active ? 'Clear filter' : `Show only ${label}`}
+                onClick={() => {
+                  setRoleFilter(active ? undefined : value)
+                  setPage(0)
+                }}
+                className={cn(
+                  'flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors',
+                  active ? 'border-brand bg-brand-soft' : 'border-line bg-white hover:border-brand/40',
+                )}
+              >
+                <Badge color={tagColor(ROLE_COLORS[value])}>{label}</Badge>
+                <span className="font-semibold tabular-nums text-ink">{roleCounts[value] ?? 0}</span>
+              </button>
+            )
+          })}
+        </div>
+      </Card>
 
       <Card>
         <div className="mb-4 flex flex-wrap gap-3">
