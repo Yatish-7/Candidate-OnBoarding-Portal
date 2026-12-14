@@ -79,8 +79,9 @@ public class CandidateServiceImpl implements CandidateService {
             "unitedpharmatechnologies", "kennedysoft", "shoolin-inc", "lumininc", "lumin-innovation",
             "kkrconsulting", "ubitz", "Intellectt", "NewMEK Software Solutions");
 
-    /** Our ten placement entities (each has its own HR / Contracts / Payroll / Accounts). */
-    static final List<String> INTERNAL_ENTITIES = PLACEMENT_COMPANIES.subList(0, 10);
+    /** The entities a candidate is placed under / a back-office user belongs to: the ten entities plus Intellectt
+     * (each can have its own HR / Contracts / Payroll / Accounts). Keep in step with ENTITY_OPTIONS in options.js. */
+    static final List<String> INTERNAL_ENTITIES = PLACEMENT_COMPANIES.subList(0, 11);
 
     /** Payroll company choices: our ten entities, or "Other" with the name typed in (keep in step with options.js). */
     static final String PAYROLL_OTHER = "Other";

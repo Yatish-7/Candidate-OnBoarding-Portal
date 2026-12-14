@@ -21,6 +21,12 @@ export const INTERNAL_ENTITY_OPTIONS = [
   'ubitz',
 ].map((entity) => ({ value: entity, label: entity }))
 
+// The entity a candidate is placed under, or a back-office user (HR / Contracts / Payroll / Accounts)
+// belongs to: the ten placement entities plus Intellectt. Kept separate from the payroll-company and
+// placement-company lists (which don't offer Intellectt the same way). Must match INTERNAL_ENTITIES in
+// the backend (CandidateServiceImpl).
+export const ENTITY_OPTIONS = [...INTERNAL_ENTITY_OPTIONS, { value: 'Intellectt', label: 'Intellectt' }]
+
 // The offices a recruiter can work from. Must match RECRUITER_LOCATIONS in the backend
 // (CandidateServiceImpl): the server refuses anything else.
 export const RECRUITER_LOCATION_OPTIONS = ['Hyderabad', 'Vijayawada', 'Banglore', 'Indore', 'Noida', 'USA'].map(

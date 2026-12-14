@@ -8,7 +8,7 @@ import { Input } from '../ui/Input.jsx'
 import { getTeams, getUsersByRole } from '../api/users.js'
 import {
   EMPLOYMENT_TYPE_OPTIONS,
-  INTERNAL_ENTITY_OPTIONS,
+  ENTITY_OPTIONS,
   PAYROLL_COMPANY_OPTIONS,
   RECRUITER_LOCATION_OPTIONS,
   US_STATE_OPTIONS,
@@ -109,7 +109,7 @@ export default function CandidateFilters({ filters, onChange }) {
         {pick('recruiterId', 'Recruiter', asOptions(recruiters))}
         {pick('teamId', 'Team', asOptions(teams))}
         {pick('employmentType', 'Employment type', EMPLOYMENT_TYPE_OPTIONS)}
-        {pick('internalEntity', 'Placement entity', INTERNAL_ENTITY_OPTIONS)}
+        {pick('internalEntity', 'Placement entity', ENTITY_OPTIONS)}
         {pick('payrollCompany', 'Payroll company', PAYROLL_COMPANY_OPTIONS)}
         {pick('clientState', 'Client state', US_STATE_OPTIONS)}
         {pick('recruiterLocation', 'Recruiter location', RECRUITER_LOCATION_OPTIONS)}

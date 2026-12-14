@@ -13,7 +13,7 @@ import { fieldErrorMap, getErrorMessage } from '../utils/errors.js'
 import { discountedBillRate, formatRate, formatVendorPercentage } from '../utils/format.js'
 import {
   EMPLOYMENT_TYPE_OPTIONS,
-  INTERNAL_ENTITY_OPTIONS,
+  ENTITY_OPTIONS,
   PAY_CYCLE_OPTIONS,
   PAYROLL_COMPANY_OPTIONS,
   PLACEMENT_COMPANY_OPTIONS,
@@ -248,7 +248,7 @@ export default function CandidateForm({
           <DisabledField label="Sales Lead" value={salesLeadName} />
           <DisabledField label="Sales Manager" value={salesManagerName} />
           <RadioField form={form} name="teamType" label="Team type" required options={TEAM_TYPE_OPTIONS} />
-          <SelectField form={form} name="internalEntity" label="Placement entity" required options={INTERNAL_ENTITY_OPTIONS} />
+          <SelectField form={form} name="internalEntity" label="Placement entity" required options={ENTITY_OPTIONS} />
           <SelectField form={form} name="payrollCompany" label="Payroll company (optional)" options={PAYROLL_COMPANY_OPTIONS} allowClear />
           {v.payrollCompany === 'Other' && <TextField form={form} name="payrollCompanyOther" label="Payroll company name" required />}
         </div>

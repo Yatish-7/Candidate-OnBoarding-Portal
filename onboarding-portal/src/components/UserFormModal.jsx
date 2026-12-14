@@ -10,7 +10,7 @@ import { cn } from '../ui/cn.js'
 import { useToast } from '../ui/feedback.jsx'
 import { useAuth } from '../context/AuthContext.js'
 import { fieldErrorMap, getErrorMessage } from '../utils/errors.js'
-import { INTERNAL_ENTITY_OPTIONS, RECRUITER_LOCATION_OPTIONS } from '../utils/options.js'
+import { ENTITY_OPTIONS, RECRUITER_LOCATION_OPTIONS } from '../utils/options.js'
 import { ENTITY_ROLES, LOCATION_ROLES, ROLE_OPTIONS, TEAM_ROLES } from '../utils/roles.js'
 import { isAllowedEmail } from '../utils/emailDomains.js'
 import { PASSWORD_HINT, validatePassword } from '../utils/passwordRules.js'
@@ -158,7 +158,7 @@ export default function UserFormModal({ user, teams, currentUserId, onCancel, on
             <Select
               allowClear
               placeholder="Choose their entity"
-              options={INTERNAL_ENTITY_OPTIONS}
+              options={ENTITY_OPTIONS}
               value={values.internalEntity}
               invalid={!!errors.internalEntity}
               onChange={(val) => set('internalEntity', val)}
