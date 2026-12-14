@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react'
-import { ApartmentOutlined, DeleteOutlined, EditOutlined, PlusOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons'
+import {
+  ApartmentOutlined,
+  AppstoreOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  PlusOutlined,
+  RightOutlined,
+  SearchOutlined,
+  UnorderedListOutlined,
+} from '@ant-design/icons'
 import {
   addMember,
   assignSalesLead,
@@ -26,6 +35,22 @@ export default function TeamManagement() {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  // Grid or list view (remembered per browser)
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem('oi-teams-view') === 'list' ? 'list' : 'grid'
+    } catch {
+      return 'grid'
+    }
+  })
+  function changeView(next) {
+    setView(next)
+    try {
+      localStorage.setItem('oi-teams-view', next)
+    } catch {
+      /* ignore storage errors (private mode) */
+    }
+  }
   const [formOpen, setFormOpen] = useState(null) // null | 'new' | team
   const [teamForm, setTeamForm] = useState({ name: '', salesLeadId: undefined, salesManagerId: undefined })
   const [nameError, setNameError] = useState(null)
@@ -319,20 +344,70 @@ export default function TeamManagement() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <span className="text-sm text-muted">
-              {shownTeams.length} of {visibleTeams.length} team{visibleTeams.length === 1 ? '' : 's'}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted">
+                {shownTeams.length} of {visibleTeams.length} team{visibleTeams.length === 1 ? '' : 's'}
+              </span>
+              {/* Grid / list view toggle */}
+              <div className="inline-flex rounded-xl border border-line bg-white p-1">
+                <button
+                  type="button"
+                  onClick={() => changeView('grid')}
+                  aria-label="Grid view"
+                  title="Grid view"
+                  className={cn('grid size-8 place-items-center rounded-lg transition-colors', view === 'grid' ? 'bg-brand text-white' : 'text-muted hover:text-ink')}
+                >
+                  <AppstoreOutlined />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => changeView('list')}
+                  aria-label="List view"
+                  title="List view"
+                  className={cn('grid size-8 place-items-center rounded-lg transition-colors', view === 'list' ? 'bg-brand text-white' : 'text-muted hover:text-ink')}
+                >
+                  <UnorderedListOutlined />
+                </button>
+              </div>
+            </div>
           </div>
 
           {shownTeams.length === 0 ? (
             <Card>
               <p className="py-8 text-center text-muted">No teams match “{search}”.</p>
             </Card>
-          ) : (
+          ) : view === 'grid' ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {shownTeams.map((team) => (
                 <TeamCard key={team.id} team={team} />
               ))}
+            </div>
+          ) : (
+            <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white shadow-[var(--shadow-card)]">
+              {shownTeams.map((team) => {
+                const count = recruiterCount(team)
+                return (
+                  <button
+                    key={team.id}
+                    type="button"
+                    onClick={() => setManageId(team.id)}
+                    className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-brand-soft/50"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+                      <ApartmentOutlined />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold text-ink">{team.name}</div>
+                      <div className="truncate text-xs text-muted">
+                        Lead: {team.salesLead?.name ?? '— none —'} · Manager: {team.salesManager?.name ?? '— none —'} · {count} recruiter
+                        {count === 1 ? '' : 's'}
+                      </div>
+                    </div>
+                    <span className="hidden text-sm font-semibold text-brand sm:inline">Manage</span>
+                    <RightOutlined className="shrink-0 text-faint" />
+                  </button>
+                )
+              })}
             </div>
           )}
         </>
