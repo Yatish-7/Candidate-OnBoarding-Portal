@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DeleteOutlined, EditOutlined, FilterOutlined, StopOutlined, UndoOutlined, UserAddOutlined } from '@ant-design/icons'
-import { deleteUserPermanently, getTeams, getUsers, updateUser } from '../api/users.js'
+import { deleteUserPermanently, getUsers, updateUser } from '../api/users.js'
+import { listTeams } from '../api/teams.js'
 import NameAvatar from '../components/NameAvatar.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import UserFormModal from '../components/UserFormModal.jsx'
@@ -38,7 +39,7 @@ export default function UserManagement() {
   const [editing, setEditing] = useState(null)
 
   useEffect(() => {
-    Promise.all([getUsers(), getTeams()])
+    Promise.all([getUsers(), listTeams()])
       .then(([usersData, teamsData]) => {
         setUsers(usersData)
         setTeams(teamsData)
@@ -96,6 +97,13 @@ export default function UserManagement() {
   )
   const pageUsers = shownUsers.slice(page * pageSize, (page + 1) * pageSize)
 
+  // A Sales Manager has no single team; they oversee several (teams.sales_manager_id).
+  // Build managerId → [team names] so the Team column can list them all.
+  const teamsByManager = {}
+  for (const t of teams) {
+    if (t.salesManager) (teamsByManager[t.salesManager.id] ??= []).push(t.name)
+  }
+
   const columns = [
     {
       title: 'User',
@@ -112,7 +120,27 @@ export default function UserManagement() {
       ),
     },
     { title: 'Role', dataIndex: 'role', render: (role) => <Badge color={tagColor(ROLE_COLORS[role])}>{ROLE_LABELS[role]}</Badge> },
-    { title: 'Team', dataIndex: 'teamName', render: (teamName) => teamName ?? '—' },
+    {
+      title: 'Team',
+      dataIndex: 'teamName',
+      render: (teamName, user) => {
+        if (user.role === 'SALES_MANAGER') {
+          const names = teamsByManager[user.id] ?? []
+          return names.length ? (
+            <div className="flex flex-wrap gap-1">
+              {names.map((n) => (
+                <Badge key={n} tone="neutral">
+                  {n}
+                </Badge>
+              ))}
+            </div>
+          ) : (
+            '—'
+          )
+        }
+        return teamName ?? '—'
+      },
+    },
     { title: 'Location', dataIndex: 'location', render: (location) => location ?? '—' },
     {
       title: 'Status',
