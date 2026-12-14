@@ -64,7 +64,7 @@ public class User {
      */
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "team_id")
-    @JsonIgnoreProperties({ "members", "salesLead", "salesManager" })
+    @JsonIgnoreProperties({ "members", "salesLead", "salesLead2", "salesManager" })
     private Team team;
 
     /**

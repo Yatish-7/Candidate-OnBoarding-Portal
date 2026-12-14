@@ -86,10 +86,9 @@ public class UserServiceImpl implements UserService {
         user.setActive(true);
         user = userRepository.save(user);
 
-        // A team's sales lead points back to the team.
-        if (input.getRole() == Role.SALES_LEAD && team != null && team.getSalesLead() == null) {
-            team.setSalesLead(user);
-            teamRepository.save(team);
+        // A new Sales Lead fills an open lead slot on their team (a team has up to two).
+        if (input.getRole() == Role.SALES_LEAD && team != null) {
+            fillLeadSlot(team, user);
         }
         // A Sales Manager oversees the teams picked on the form (teams.sales_manager_id).
         if (input.getRole() == Role.SALES_MANAGER) {
@@ -155,17 +154,9 @@ public class UserServiceImpl implements UserService {
             releaseManagedTeams(target);
         }
 
-        // If this user currently leads a team and is leaving that team or the
-        // Sales Lead role, detach the old lead link so it isn't left dangling.
-        Team oldLedTeam = teamRepository.findBySalesLead(target).orElse(null);
-        if (oldLedTeam != null) {
-            boolean stillLeadsSame = target.getRole() == Role.SALES_LEAD
-                    && team != null && team.getId().equals(oldLedTeam.getId());
-            if (!stillLeadsSame) {
-                oldLedTeam.setSalesLead(null);
-                teamRepository.save(oldLedTeam);
-            }
-        }
+        // If this user leads a team (either slot) and is leaving that team or the Sales Lead
+        // role, clear whichever lead slot they held so it isn't left dangling.
+        detachFromOtherLeadSlots(target, target.getRole() == Role.SALES_LEAD ? team : null);
 
         target.setTeam(team);
         // Recruiters, Sales Leads and Sales Managers carry a location; everyone else none.
@@ -191,10 +182,9 @@ public class UserServiceImpl implements UserService {
 
         target = userRepository.save(target);
 
-        // A Sales Lead joining a team that has no lead becomes that team's lead.
-        if (target.getRole() == Role.SALES_LEAD && team != null && team.getSalesLead() == null) {
-            team.setSalesLead(target);
-            teamRepository.save(team);
+        // A Sales Lead joining a team fills an open lead slot (a team has up to two).
+        if (target.getRole() == Role.SALES_LEAD && team != null) {
+            fillLeadSlot(team, target);
         }
         // A Sales Manager: reconcile the teams they oversee to the picked set (null = leave unchanged).
         if (target.getRole() == Role.SALES_MANAGER) {
@@ -245,6 +235,10 @@ public class UserServiceImpl implements UserService {
         // Detach the user from anything that references them, then delete.
         teamRepository.findBySalesLead(target).ifPresent(team -> {
             team.setSalesLead(null);
+            teamRepository.save(team);
+        });
+        teamRepository.findBySalesLead2(target).ifPresent(team -> {
+            team.setSalesLead2(null);
             teamRepository.save(team);
         });
         releaseManagedTeams(target);
@@ -330,6 +324,38 @@ public class UserServiceImpl implements UserService {
             team.setSalesManager(manager);
             teamRepository.save(team);
         }
+    }
+
+    /** Puts a Sales Lead into an open lead slot on their team (slot 1, then slot 2). Does nothing when both are taken. */
+    private void fillLeadSlot(Team team, User lead) {
+        boolean alreadyLead = (team.getSalesLead() != null && team.getSalesLead().getId().equals(lead.getId()))
+                || (team.getSalesLead2() != null && team.getSalesLead2().getId().equals(lead.getId()));
+        if (alreadyLead) {
+            return;
+        }
+        if (team.getSalesLead() == null) {
+            team.setSalesLead(lead);
+            teamRepository.save(team);
+        } else if (team.getSalesLead2() == null) {
+            team.setSalesLead2(lead);
+            teamRepository.save(team);
+        }
+    }
+
+    /** Clears this user out of every team's lead slots, except the team they still lead ({@code keep}, or none). */
+    private void detachFromOtherLeadSlots(User target, Team keep) {
+        teamRepository.findBySalesLead(target).ifPresent(t -> {
+            if (keep == null || !t.getId().equals(keep.getId())) {
+                t.setSalesLead(null);
+                teamRepository.save(t);
+            }
+        });
+        teamRepository.findBySalesLead2(target).ifPresent(t -> {
+            if (keep == null || !t.getId().equals(keep.getId())) {
+                t.setSalesLead2(null);
+                teamRepository.save(t);
+            }
+        });
     }
 
     /** Blank → none; otherwise it must be one of the recruiter offices. */

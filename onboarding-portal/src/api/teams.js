@@ -10,9 +10,15 @@ function normalizeTeam(t) {
     id: t.id,
     name: t.name,
     salesLead: t.salesLead ? normalizeUser(t.salesLead) : null,
+    salesLead2: t.salesLead2 ? normalizeUser(t.salesLead2) : null,
     salesManager: t.salesManager ? normalizeUser(t.salesManager) : null,
     members: (t.members || []).map(normalizeUser),
   }
+}
+
+// All of a team's Sales Leads (one or two), for display
+export function teamLeads(team) {
+  return [team?.salesLead, team?.salesLead2].filter(Boolean)
 }
 
 export async function listTeams() {
@@ -20,19 +26,21 @@ export async function listTeams() {
   return (response.data || []).map(normalizeTeam)
 }
 
-export async function createTeam({ name, salesLeadId, salesManagerId }) {
+export async function createTeam({ name, salesLeadId, salesLead2Id, salesManagerId }) {
   const body = { name }
   if (salesLeadId) body.salesLead = { id: salesLeadId }
+  if (salesLead2Id) body.salesLead2 = { id: salesLead2Id }
   if (salesManagerId) body.salesManager = { id: salesManagerId }
   const response = await client.post('/api/teams', body)
   return normalizeTeam(response.data)
 }
 
-// Rename a team (and optionally reassign its lead)
-export async function updateTeam(id, { name, salesLeadId, salesManagerId }) {
+// Rename a team (and optionally reassign its lead(s))
+export async function updateTeam(id, { name, salesLeadId, salesLead2Id, salesManagerId }) {
   const body = {}
   if (name != null) body.name = name
   if (salesLeadId) body.salesLead = { id: salesLeadId }
+  if (salesLead2Id) body.salesLead2 = { id: salesLead2Id }
   if (salesManagerId) body.salesManager = { id: salesManagerId }
   const response = await client.put(`/api/teams/${id}`, body)
   return normalizeTeam(response.data)
@@ -44,6 +52,22 @@ export async function deleteTeam(id) {
 
 export async function assignSalesLead(teamId, userId) {
   const response = await client.put(`/api/teams/${teamId}/sales-lead/${userId}`)
+  return normalizeTeam(response.data)
+}
+
+export async function removeSalesLead(teamId) {
+  const response = await client.delete(`/api/teams/${teamId}/sales-lead`)
+  return normalizeTeam(response.data)
+}
+
+// Assign or clear the team's SECOND Sales Lead
+export async function assignSalesLead2(teamId, userId) {
+  const response = await client.put(`/api/teams/${teamId}/sales-lead-2/${userId}`)
+  return normalizeTeam(response.data)
+}
+
+export async function removeSalesLead2(teamId) {
+  const response = await client.delete(`/api/teams/${teamId}/sales-lead-2`)
   return normalizeTeam(response.data)
 }
 

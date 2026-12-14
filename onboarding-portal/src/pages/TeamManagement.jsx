@@ -12,12 +12,16 @@ import {
 import {
   addMember,
   assignSalesLead,
+  assignSalesLead2,
   assignSalesManager,
   createTeam,
   deleteTeam,
   listTeams,
   removeMember,
+  removeSalesLead,
+  removeSalesLead2,
   removeSalesManager,
+  teamLeads,
   updateTeam,
 } from '../api/teams.js'
 import { getUsersByRole } from '../api/users.js'
@@ -52,7 +56,7 @@ export default function TeamManagement() {
     }
   }
   const [formOpen, setFormOpen] = useState(null) // null | 'new' | team
-  const [teamForm, setTeamForm] = useState({ name: '', salesLeadId: undefined, salesManagerId: undefined })
+  const [teamForm, setTeamForm] = useState({ name: '', salesLeadId: undefined, salesLead2Id: undefined, salesManagerId: undefined })
   const [nameError, setNameError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [manageId, setManageId] = useState(null) // which team's manage drawer is open
@@ -109,7 +113,9 @@ export default function TeamManagement() {
     setNameError(null)
     setFormOpen(team ?? 'new')
     setTeamForm(
-      team ? { name: team.name, salesLeadId: team.salesLead?.id, salesManagerId: team.salesManager?.id } : { name: '', salesLeadId: undefined, salesManagerId: undefined },
+      team
+        ? { name: team.name, salesLeadId: team.salesLead?.id, salesLead2Id: team.salesLead2?.id, salesManagerId: team.salesManager?.id }
+        : { name: '', salesLeadId: undefined, salesLead2Id: undefined, salesManagerId: undefined },
     )
   }
 
@@ -118,7 +124,7 @@ export default function TeamManagement() {
     const isNew = formOpen === 'new'
     setSaving(true)
     try {
-      const payload = { name: teamForm.name, salesLeadId: teamForm.salesLeadId, salesManagerId: teamForm.salesManagerId }
+      const payload = { name: teamForm.name, salesLeadId: teamForm.salesLeadId, salesLead2Id: teamForm.salesLead2Id, salesManagerId: teamForm.salesManagerId }
       if (isNew) await createTeam(payload)
       else await updateTeam(formOpen.id, payload)
       toast.success(isNew ? 'Team created' : 'Team updated')
@@ -183,8 +189,8 @@ export default function TeamManagement() {
         </div>
         <div className="mt-4 space-y-1.5 text-sm">
           <div className="flex items-center gap-2">
-            <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-faint">Lead</span>
-            <span className="truncate text-ink">{team.salesLead?.name ?? '— none —'}</span>
+            <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-faint">{teamLeads(team).length > 1 ? 'Leads' : 'Lead'}</span>
+            <span className="truncate text-ink">{teamLeads(team).map((l) => l.name).join(', ') || '— none —'}</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-faint">Manager</span>
@@ -218,20 +224,37 @@ export default function TeamManagement() {
         )}
 
         <div>
-          <p className="text-sm font-semibold text-ink">Sales Lead</p>
+          <p className="text-sm font-semibold text-ink">Sales Leads</p>
           {isAdmin ? (
             <>
-              <p className="mb-2 mt-0.5 text-xs text-muted">The Sales Lead approves this team&apos;s candidates.</p>
-              <Select
-                placeholder="Choose a Sales Lead"
-                allowClear
-                value={team.salesLead?.id}
-                options={leadOptions}
-                onChange={(userId) => (userId ? run(assignSalesLead(team.id, userId), 'Sales Lead updated', 'Could not set the lead') : undefined)}
-              />
+              <p className="mb-2 mt-0.5 text-xs text-muted">Up to two. Either one approves this team&apos;s candidates, and both are emailed.</p>
+              <div className="space-y-2">
+                <Select
+                  placeholder="Sales Lead 1"
+                  allowClear
+                  value={team.salesLead?.id}
+                  options={leadOptions.filter((o) => o.value !== team.salesLead2?.id)}
+                  onChange={(userId) =>
+                    userId
+                      ? run(assignSalesLead(team.id, userId), 'Sales Lead updated', 'Could not set the lead')
+                      : run(removeSalesLead(team.id), 'Sales Lead removed', 'Could not remove the lead')
+                  }
+                />
+                <Select
+                  placeholder="Sales Lead 2 (optional)"
+                  allowClear
+                  value={team.salesLead2?.id}
+                  options={leadOptions.filter((o) => o.value !== team.salesLead?.id)}
+                  onChange={(userId) =>
+                    userId
+                      ? run(assignSalesLead2(team.id, userId), 'Second Sales Lead updated', 'Could not set the lead')
+                      : run(removeSalesLead2(team.id), 'Second Sales Lead removed', 'Could not remove the lead')
+                  }
+                />
+              </div>
             </>
           ) : (
-            <p className="mt-0.5 text-sm text-ink">{team.salesLead ? team.salesLead.name : '— none —'}</p>
+            <p className="mt-0.5 text-sm text-ink">{teamLeads(team).map((l) => l.name).join(', ') || '— none —'}</p>
           )}
         </div>
 
@@ -399,8 +422,8 @@ export default function TeamManagement() {
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold text-ink">{team.name}</div>
                       <div className="truncate text-xs text-muted">
-                        Lead: {team.salesLead?.name ?? '— none —'} · Manager: {team.salesManager?.name ?? '— none —'} · {count} recruiter
-                        {count === 1 ? '' : 's'}
+                        {teamLeads(team).length > 1 ? 'Leads' : 'Lead'}: {teamLeads(team).map((l) => l.name).join(', ') || '— none —'} · Manager:{' '}
+                        {team.salesManager?.name ?? '— none —'} · {count} recruiter{count === 1 ? '' : 's'}
                       </div>
                     </div>
                     <span className="hidden text-sm font-semibold text-brand sm:inline">Manage</span>
@@ -446,7 +469,10 @@ export default function TeamManagement() {
             />
           </Field>
           <Field label="Sales Lead (optional)">
-            <Select allowClear placeholder="Choose a Sales Lead" options={leadOptions} value={teamForm.salesLeadId} onChange={(val) => setTeamForm((f) => ({ ...f, salesLeadId: val }))} />
+            <Select allowClear placeholder="Choose a Sales Lead" options={leadOptions.filter((o) => o.value !== teamForm.salesLead2Id)} value={teamForm.salesLeadId} onChange={(val) => setTeamForm((f) => ({ ...f, salesLeadId: val }))} />
+          </Field>
+          <Field label="Second Sales Lead (optional)" hint="A team can have up to two leads; either approves and both are emailed.">
+            <Select allowClear placeholder="Choose a second Sales Lead" options={leadOptions.filter((o) => o.value !== teamForm.salesLeadId)} value={teamForm.salesLead2Id} onChange={(val) => setTeamForm((f) => ({ ...f, salesLead2Id: val }))} />
           </Field>
           <Field label="Sales Manager (optional)" hint="A Sales Manager can oversee several teams. To take one away, open its Manage panel.">
             <Select allowClear placeholder="Choose a Sales Manager" options={managerOptions} value={teamForm.salesManagerId} onChange={(val) => setTeamForm((f) => ({ ...f, salesManagerId: val }))} />

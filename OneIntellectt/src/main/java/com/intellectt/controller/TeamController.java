@@ -70,6 +70,24 @@ public class TeamController {
         return ResponseEntity.ok(teamService.assignSalesLead(id, userId, principal.getUser()));
     }
 
+    @DeleteMapping("/{id}/sales-lead")
+    public ResponseEntity<Team> removeSalesLead(@PathVariable Long id,
+            @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(teamService.removeSalesLead(id, principal.getUser()));
+    }
+
+    @PutMapping("/{id}/sales-lead-2/{userId}")
+    public ResponseEntity<Team> assignSalesLead2(@PathVariable Long id, @PathVariable Long userId,
+            @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(teamService.assignSalesLead2(id, userId, principal.getUser()));
+    }
+
+    @DeleteMapping("/{id}/sales-lead-2")
+    public ResponseEntity<Team> removeSalesLead2(@PathVariable Long id,
+            @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(teamService.removeSalesLead2(id, principal.getUser()));
+    }
+
     @PutMapping("/{id}/sales-manager/{userId}")
     public ResponseEntity<Team> assignSalesManager(@PathVariable Long id, @PathVariable Long userId,
             @AuthenticationPrincipal AppUserPrincipal principal) {

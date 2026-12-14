@@ -16,6 +16,15 @@ public interface TeamService {
 
     Team assignSalesLead(Long teamId, Long userId, User actor);
 
+    /** Puts a second Sales Lead on the team (a team may have up to two). */
+    Team assignSalesLead2(Long teamId, Long userId, User actor);
+
+    /** Clears the team's first Sales Lead. */
+    Team removeSalesLead(Long teamId, User actor);
+
+    /** Clears the team's second Sales Lead. */
+    Team removeSalesLead2(Long teamId, User actor);
+
     /** Puts a Sales Manager over the team (a manager can have many teams). */
     Team assignSalesManager(Long teamId, Long userId, User actor);
 

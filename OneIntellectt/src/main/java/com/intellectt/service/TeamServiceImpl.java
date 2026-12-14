@@ -53,6 +53,10 @@ public class TeamServiceImpl implements TeamService {
         if (salesLeadId != null) {
             team = assignSalesLead(team.getId(), salesLeadId, actor);
         }
+        Long salesLead2Id = (input.getSalesLead2() != null) ? input.getSalesLead2().getId() : null;
+        if (salesLead2Id != null) {
+            team = assignSalesLead2(team.getId(), salesLead2Id, actor);
+        }
         Long salesManagerId = (input.getSalesManager() != null) ? input.getSalesManager().getId() : null;
         if (salesManagerId != null) {
             team = assignSalesManager(team.getId(), salesManagerId, actor);
@@ -75,9 +79,12 @@ public class TeamServiceImpl implements TeamService {
         }
         team = teamRepository.save(team);
 
-        // Optionally (re)assign the sales lead if one was supplied.
+        // Optionally (re)assign the sales lead(s) if supplied.
         if (input.getSalesLead() != null && input.getSalesLead().getId() != null) {
             team = assignSalesLead(id, input.getSalesLead().getId(), actor);
+        }
+        if (input.getSalesLead2() != null && input.getSalesLead2().getId() != null) {
+            team = assignSalesLead2(id, input.getSalesLead2().getId(), actor);
         }
         if (input.getSalesManager() != null && input.getSalesManager().getId() != null) {
             team = assignSalesManager(id, input.getSalesManager().getId(), actor);
@@ -105,6 +112,7 @@ public class TeamServiceImpl implements TeamService {
         candidateRepository.saveAll(candidates);
 
         team.setSalesLead(null);
+        team.setSalesLead2(null);
         team.setSalesManager(null);
         teamRepository.save(team);
         teamRepository.delete(team);
@@ -120,10 +128,60 @@ public class TeamServiceImpl implements TeamService {
         if (lead.getRole() != Role.SALES_LEAD) {
             throw new BadRequestException("User " + lead.getFullName() + " is not a Sales Lead");
         }
+        if (team.getSalesLead2() != null && team.getSalesLead2().getId().equals(lead.getId())) {
+            throw new BadRequestException(lead.getFullName() + " is already the team's second Sales Lead");
+        }
         team.setSalesLead(lead);
         lead.setTeam(team);
         userRepository.save(lead);
         return teamRepository.save(team);
+    }
+
+    @Override
+    @Transactional
+    public Team assignSalesLead2(Long teamId, Long userId, User actor) {
+        assertAdmin(actor, "assign a sales lead");
+        Team team = getById(teamId);
+        User lead = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
+        if (lead.getRole() != Role.SALES_LEAD) {
+            throw new BadRequestException("User " + lead.getFullName() + " is not a Sales Lead");
+        }
+        if (team.getSalesLead() != null && team.getSalesLead().getId().equals(lead.getId())) {
+            throw new BadRequestException(lead.getFullName() + " is already the team's Sales Lead");
+        }
+        team.setSalesLead2(lead);
+        lead.setTeam(team);
+        userRepository.save(lead);
+        return teamRepository.save(team);
+    }
+
+    @Override
+    @Transactional
+    public Team removeSalesLead(Long teamId, User actor) {
+        assertAdmin(actor, "remove a sales lead");
+        Team team = getById(teamId);
+        detachLead(team.getSalesLead(), team);
+        team.setSalesLead(null);
+        return teamRepository.save(team);
+    }
+
+    @Override
+    @Transactional
+    public Team removeSalesLead2(Long teamId, User actor) {
+        assertAdmin(actor, "remove a sales lead");
+        Team team = getById(teamId);
+        detachLead(team.getSalesLead2(), team);
+        team.setSalesLead2(null);
+        return teamRepository.save(team);
+    }
+
+    /** When a lead leaves a slot, drop their team link so they no longer see the team's candidates. */
+    private void detachLead(User lead, Team team) {
+        if (lead != null && lead.getTeam() != null && lead.getTeam().getId().equals(team.getId())) {
+            lead.setTeam(null);
+            userRepository.save(lead);
+        }
     }
 
     @Override
@@ -222,9 +280,10 @@ public class TeamServiceImpl implements TeamService {
         return team;
     }
 
-    /** The team this Sales Lead leads or belongs to. */
+    /** The team this Sales Lead leads (either slot) or belongs to. */
     private static boolean isOwnTeam(Team team, User lead) {
         return (team.getSalesLead() != null && team.getSalesLead().getId().equals(lead.getId()))
+                || (team.getSalesLead2() != null && team.getSalesLead2().getId().equals(lead.getId()))
                 || (lead.getTeam() != null && team.getId().equals(lead.getTeam().getId()));
     }
 
@@ -253,9 +312,7 @@ public class TeamServiceImpl implements TeamService {
 
     private void assertCanManageTeam(User actor, Team team, String action) {
         boolean isAdmin = actor.getRole() == Role.SUPER_ADMIN || actor.getRole() == Role.ADMIN;
-        boolean isTeamLead = actor.getRole() == Role.SALES_LEAD
-                && team.getSalesLead() != null
-                && team.getSalesLead().getId().equals(actor.getId());
+        boolean isTeamLead = actor.getRole() == Role.SALES_LEAD && isOwnTeam(team, actor);
         boolean isTeamManager = actor.getRole() == Role.SALES_MANAGER && isManagedBy(team, actor);
         if (!isAdmin && !isTeamLead && !isTeamManager) {
             throw new ForbiddenException("You are not allowed to " + action + " this team");

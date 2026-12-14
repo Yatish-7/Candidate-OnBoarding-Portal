@@ -17,16 +17,19 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
 
     Optional<Team> findBySalesLead(User salesLead);
 
+    /** The team whose SECOND lead slot holds this user. */
+    Optional<Team> findBySalesLead2(User salesLead2);
+
     /** Every team a Sales Manager oversees. */
     List<Team> findBySalesManager(User salesManager);
 
-    /** One team with its lead and members (returned by every team action). */
+    /** One team with its leads and members (returned by every team action). */
     @Override
-    @EntityGraph(attributePaths = { "salesLead", "salesManager", "members" })
+    @EntityGraph(attributePaths = { "salesLead", "salesLead2", "salesManager", "members" })
     Optional<Team> findById(Long id);
 
-    /** The Teams page: load each team's lead and members in the same query. */
+    /** The Teams page: load each team's leads and members in the same query. */
     @Override
-    @EntityGraph(attributePaths = { "salesLead", "salesManager", "members" })
+    @EntityGraph(attributePaths = { "salesLead", "salesLead2", "salesManager", "members" })
     List<Team> findAll();
 }

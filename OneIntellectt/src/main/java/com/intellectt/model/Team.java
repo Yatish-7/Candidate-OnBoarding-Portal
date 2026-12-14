@@ -22,8 +22,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 /**
- * A sales/req team. A team has one Sales Lead and a set of recruiter members.
- * The Sales Lead can add or remove recruiters from their team.
+ * A sales/req team. A team has up to two Sales Leads and a set of recruiter members.
+ * A Sales Lead can add or remove recruiters from their team.
  */
 @Entity
 @Audited
@@ -43,6 +43,12 @@ public class Team {
     @JoinColumn(name = "sales_lead_id")
     @JsonIgnoreProperties({ "team", "members" })
     private User salesLead;
+
+    /** An optional second Sales Lead — a team may have up to two, and both approve / are emailed. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sales_lead_2_id")
+    @JsonIgnoreProperties({ "team", "members" })
+    private User salesLead2;
 
     /** The Sales Manager who oversees this team (a manager has several teams). */
     @ManyToOne(fetch = FetchType.LAZY)
@@ -90,6 +96,14 @@ public class Team {
 
     public void setSalesLead(User salesLead) {
         this.salesLead = salesLead;
+    }
+
+    public User getSalesLead2() {
+        return salesLead2;
+    }
+
+    public void setSalesLead2(User salesLead2) {
+        this.salesLead2 = salesLead2;
     }
 
     public User getSalesManager() {

@@ -23,23 +23,23 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long>, Jpa
 
     /** One candidate with its recruiter and team (used for the detail page and every action). */
     @Override
-    @EntityGraph(attributePaths = { "submittedBy", "submittedBy.team", "team", "team.salesLead", "team.salesManager", "sharedWithTeam" })
+    @EntityGraph(attributePaths = { "submittedBy", "submittedBy.team", "team", "team.salesLead", "team.salesLead2", "team.salesManager", "sharedWithTeam" })
     Optional<Candidate> findById(Long id);
 
     /** The paged, filtered list (see CandidateQueries); recruiter and team in the same query. */
     @Override
-    @EntityGraph(attributePaths = { "submittedBy", "submittedBy.team", "team", "team.salesLead", "team.salesManager", "sharedWithTeam" })
+    @EntityGraph(attributePaths = { "submittedBy", "submittedBy.team", "team", "team.salesLead", "team.salesLead2", "team.salesManager", "sharedWithTeam" })
     Page<Candidate> findAll(Specification<Candidate> spec, Pageable pageable);
 
     /** Every candidate, with recruiter and team (not used for the paged list). */
     @Override
-    @EntityGraph(attributePaths = { "submittedBy", "submittedBy.team", "team", "team.salesLead", "team.salesManager", "sharedWithTeam" })
+    @EntityGraph(attributePaths = { "submittedBy", "submittedBy.team", "team", "team.salesLead", "team.salesLead2", "team.salesManager", "sharedWithTeam" })
     List<Candidate> findAll();
 
     /** How many candidates a user has submitted (used to guard a permanent delete). */
     long countBySubmittedBy(User submittedBy);
 
     /** All of a team's candidates (used to detach them when a team is deleted). */
-    @EntityGraph(attributePaths = { "submittedBy", "submittedBy.team", "team", "team.salesLead", "team.salesManager", "sharedWithTeam" })
+    @EntityGraph(attributePaths = { "submittedBy", "submittedBy.team", "team", "team.salesLead", "team.salesLead2", "team.salesManager", "sharedWithTeam" })
     List<Candidate> findByTeam(Team team);
 }

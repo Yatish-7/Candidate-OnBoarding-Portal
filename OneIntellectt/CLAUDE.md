@@ -155,7 +155,7 @@ npm run dev    # :5173      npm run build · npm run lint
   never 401 (`JwtAuthFilterTest`).
 
 **Email**
-- Recruiter submit → Sales Lead only. Later stages → one email to
+- Recruiter submit → the team's Sales Lead(s) (up to two) and Sales Manager. Later stages → one email to
   `<mailbox>@<entity domain>` for the relevant roles, **always copying `superadmin@<domain>`**
   (the user chose `superadmin@`) **and every active Super Admin account's own email** (there can be several; the seeded one is
   `admin@intellectt.com`; `EmailServiceImpl.stageRecipients`). Reset emails → the user only.
@@ -179,6 +179,19 @@ npm run dev    # :5173      npm run build · npm run lint
 - User-facing messages are short, plain sentences (they're shown as-is in the UI).
 
 ---
+
+## 6h. Two Sales Leads per team (14 Dec 2026)
+- A team can have **up to two Sales Leads**: `teams.sales_lead_2_id` (`Team.salesLead2`, `@ManyToOne`) in addition to
+  `sales_lead_id`. Either lead approves/declines a candidate and both are **emailed** at every stage.
+- Approval auth (`CandidateServiceImpl.assertTeamApprover`) accepts *either* lead; `approvers()`/email recipients and the
+  candidate's `salesLeadName` (comma-joined) cover both. Visibility already worked for both via `users.team_id`.
+- Assign/remove the second lead: `PUT /api/teams/{id}/sales-lead-2/{userId}`, `DELETE /api/teams/{id}/sales-lead-2`
+  (+ `DELETE /api/teams/{id}/sales-lead` for the first). The same person can't fill both slots. Create/update a team accepts
+  `salesLead2`. A new SALES_LEAD with a team fills the next open slot (`UserServiceImpl.fillLeadSlot`); removing a lead clears
+  their `users.team_id`. Frontend: Teams page Manage drawer has two lead selects, cards/list show both, create/rename modal has
+  a second lead field (`api/teams.js` `assignSalesLead2`/`removeSalesLead`/`removeSalesLead2`, `teamLeads()`).
+- **Existing databases need `docs/two-sales-leads-migration.sql`** (adds the column + `_aud`). Not yet run on `Intellectt`.
+- Test: `SalesManagerApiTest#teamWithTwoLeads`.
 
 ## 6g. Dashboard filters (30 Oct 2026)
 `GET /api/candidates` and `/summary` take optional filters (`service/CandidateFilter`): `dateField` (submitted | updated | doj | projectEnd), `from`, `to`

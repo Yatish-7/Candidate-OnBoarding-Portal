@@ -1075,7 +1075,8 @@ public class CandidateServiceImpl implements CandidateService {
 
     /** Puts the team's current Sales Lead / Sales Manager names on the candidate for the response. */
     private void fillApprovers(Candidate c) {
-        c.setSalesLeadName(teamLead(c) != null ? teamLead(c).getFullName() : null);
+        List<String> leadNames = teamLeads(c).stream().map(User::getFullName).toList();
+        c.setSalesLeadName(leadNames.isEmpty() ? null : String.join(", ", leadNames));
         c.setSalesManagerName(managerOf(c) != null ? managerOf(c).getFullName() : null);
     }
 
@@ -1181,16 +1182,27 @@ public class CandidateServiceImpl implements CandidateService {
         return c.getTeam() != null ? c.getTeam().getSalesLead() : null;
     }
 
+    /** Every Sales Lead of this candidate's team (a team may have up to two). */
+    private List<User> teamLeads(Candidate c) {
+        List<User> leads = new ArrayList<>();
+        if (c.getTeam() != null) {
+            if (c.getTeam().getSalesLead() != null) {
+                leads.add(c.getTeam().getSalesLead());
+            }
+            if (c.getTeam().getSalesLead2() != null) {
+                leads.add(c.getTeam().getSalesLead2());
+            }
+        }
+        return leads;
+    }
+
     private User managerOf(Candidate c) {
         return c.getTeam() != null ? c.getTeam().getSalesManager() : null;
     }
 
-    /** The team's Sales Lead and Sales Manager (whichever exist): either may approve or decline. */
+    /** The team's Sales Lead(s) and Sales Manager (whichever exist): any one may approve or decline. */
     private List<User> approvers(Candidate c) {
-        List<User> list = new ArrayList<>();
-        if (teamLead(c) != null) {
-            list.add(teamLead(c));
-        }
+        List<User> list = new ArrayList<>(teamLeads(c));
         if (managerOf(c) != null) {
             list.add(managerOf(c));
         }
@@ -1206,8 +1218,15 @@ public class CandidateServiceImpl implements CandidateService {
         if (actor.getRole() != Role.SALES_LEAD && actor.getRole() != Role.SALES_MANAGER) {
             throw new ForbiddenException("Only a Sales Lead or Sales Manager can perform this action");
         }
-        User approver = actor.getRole() == Role.SALES_LEAD ? teamLead(c) : managerOf(c);
-        if (approver == null || !approver.getId().equals(actor.getId())) {
+        boolean allowed;
+        if (actor.getRole() == Role.SALES_LEAD) {
+            // Either of the team's (up to two) Sales Leads may act.
+            allowed = teamLeads(c).stream().anyMatch(l -> l.getId().equals(actor.getId()));
+        } else {
+            User manager = managerOf(c);
+            allowed = manager != null && manager.getId().equals(actor.getId());
+        }
+        if (!allowed) {
             throw new ForbiddenException("You are not the Sales Lead or Sales Manager for this candidate's team");
         }
     }

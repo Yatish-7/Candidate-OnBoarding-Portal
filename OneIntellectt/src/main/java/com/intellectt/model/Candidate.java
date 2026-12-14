@@ -113,7 +113,7 @@ public class Candidate {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "shared_with_team_id")
-    @JsonIgnoreProperties({ "members", "salesLead", "salesManager" })
+    @JsonIgnoreProperties({ "members", "salesLead", "salesLead2", "salesManager" })
     private Team sharedWithTeam;
 
     private String vendor;
@@ -153,7 +153,7 @@ public class Candidate {
     /** The team the submitting recruiter belonged to (for Sales Lead visibility). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "team_id")
-    @JsonIgnoreProperties({ "members", "salesLead", "salesManager" })
+    @JsonIgnoreProperties({ "members", "salesLead", "salesLead2", "salesManager" })
     private Team team;
 
     // ----- Workflow state -----

@@ -281,6 +281,34 @@ class SalesManagerApiTest extends ApiTestSupport {
     }
 
     @Test
+    @DisplayName("A team can have two Sales Leads: either can view and approve, and both show as the Sales Lead")
+    void teamWithTwoLeads() {
+        String sa = admin();
+        TeamSetup ts = newTeam(sa); // ts.lead() fills lead slot 1
+        Account lead2 = createUser(sa, "SALES_LEAD", null);
+        // Assign the second lead
+        assertEquals(200, put("/api/teams/" + ts.teamId() + "/sales-lead-2/" + lead2.id(), sa, null).status());
+        // The same person can't fill both slots
+        assertEquals(400, put("/api/teams/" + ts.teamId() + "/sales-lead-2/" + ts.lead().id(), sa, null).status());
+
+        long id = submitCandidate(login(ts.recruiter()));
+
+        // Both leads can see the candidate
+        assertEquals(200, get("/api/candidates/" + id, login(ts.lead())).status());
+        String lead2Token = login(lead2);
+        assertEquals(200, get("/api/candidates/" + id, lead2Token).status());
+        // The candidate lists BOTH leads (comma-joined)
+        assertTrue(get("/api/candidates/" + id, sa).body().path("salesLeadName").asText().contains(","));
+
+        // The SECOND lead can approve (not only lead 1)
+        assertEquals(200, act(id, "sales-lead/approve", lead2Token, null).status());
+
+        // Removing the second lead drops them from the team's leads
+        assertEquals(200, delete("/api/teams/" + ts.teamId() + "/sales-lead-2", sa).status());
+        assertTrue(get("/api/teams/" + ts.teamId(), sa).body().path("salesLead2").isNull());
+    }
+
+    @Test
     @DisplayName("Team type (Sales, Req or Both) and referral amount are checked and saved")
     void teamTypeAndReferralAmount() {
         TeamSetup ts = newTeam(admin());

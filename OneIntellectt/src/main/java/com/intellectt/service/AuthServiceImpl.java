@@ -181,7 +181,10 @@ public class AuthServiceImpl implements AuthService {
         names.put("salesManagerName", null);
         if (user.getTeam() != null) {
             teamRepository.findById(user.getTeam().getId()).ifPresent(t -> {
-                names.put("salesLeadName", t.getSalesLead() != null ? t.getSalesLead().getFullName() : null);
+                java.util.List<String> leads = new java.util.ArrayList<>();
+                if (t.getSalesLead() != null) leads.add(t.getSalesLead().getFullName());
+                if (t.getSalesLead2() != null) leads.add(t.getSalesLead2().getFullName());
+                names.put("salesLeadName", leads.isEmpty() ? null : String.join(", ", leads));
                 names.put("salesManagerName", t.getSalesManager() != null ? t.getSalesManager().getFullName() : null);
             });
         }
